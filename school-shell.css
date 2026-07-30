@@ -233,6 +233,120 @@ body.donut-shell-active {
   .donut-shell-overlay.open { display: block; }
 }
 
+/* Shared navigation and touch-target improvements. */
+.donut-shell-nav-search,
+.donut-native-nav-search {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 12px;
+  padding: 0 10px;
+  min-height: 44px;
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 8px;
+  color: var(--donut-shell-muted);
+  background: rgba(255,255,255,.065);
+}
+
+.donut-shell-nav-search:focus-within,
+.donut-native-nav-search:focus-within {
+  border-color: #91aaff;
+  box-shadow: 0 0 0 3px rgba(145,170,255,.16);
+}
+
+.donut-shell-nav-search input,
+.donut-native-nav-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: #fff;
+  background: transparent;
+  font: 700 .92rem/1 Inter, Arial, sans-serif;
+}
+
+.donut-shell-nav-search input::placeholder,
+.donut-native-nav-search input::placeholder {
+  color: #aeb9d2;
+}
+
+.donut-shell-nav-group {
+  display: grid;
+  gap: 5px;
+  margin: 0 0 9px;
+}
+
+.donut-shell-nav-heading {
+  padding: 7px 13px 3px;
+  color: #8995b2;
+  font-size: .72rem;
+  font-weight: 850;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.donut-nav-filtered {
+  display: none !important;
+}
+
+.donut-shell-nav-item,
+.app-shell .sidebar .nav-item {
+  min-height: 48px;
+}
+
+.app-shell .sidebar .donut-native-nav-search {
+  margin: 0 12px 10px;
+  flex: 0 0 auto;
+}
+
+.app-shell .sidebar-nav > .donut-shell-nav-group {
+  display: grid;
+  flex: 0 0 auto;
+}
+
+.app-shell .sidebar-nav .donut-shell-nav-heading {
+  padding-left: 14px;
+}
+
+.app-shell .sidebar-nav .donut-shell-nav-group:not(:has(a:not(.hidden))) {
+  display: none;
+}
+
+:where(button, .button, [role="button"], .tab, .tab-button, .nav-item) {
+  min-height: 44px;
+}
+
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]), select) {
+  min-height: 44px;
+}
+
+:where(button, .button, [role="button"], a, input, select, textarea, [contenteditable="true"]):focus-visible {
+  outline: 3px solid rgba(145,170,255,.58);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  :where(button, .button, [role="button"], .tab, .tab-button, .nav-item, nav a) {
+    min-height: 48px;
+  }
+}
+
+@media (max-width: 900px) {
+  .donut-shell-nav-search,
+  .donut-native-nav-search {
+    min-height: 48px;
+  }
+
+  .donut-shell-nav-search input,
+  .donut-native-nav-search input {
+    min-height: 46px;
+    font-size: 1rem;
+  }
+}
+
 
 /* SUPERSTAR STAR LOGO SHELL FIX */
 .donut-shell-brand-mark {
@@ -258,7 +372,7 @@ body.donut-shell-active {
   max-height: 100svh !important;
   max-height: 100dvh !important;
   display: grid !important;
-  grid-template-rows: auto auto minmax(0, 1fr) auto !important;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto !important;
   overflow: hidden !important;
   min-height: 0 !important;
 }

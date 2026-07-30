@@ -340,12 +340,115 @@ function navItems(role) {
   return items
     .filter((item) => item[3])
     .map(([file, icon, label]) => `
-      <a class="donut-shell-nav-item${activeFor(file)}" href="./${file}">
+      <a class="donut-shell-nav-item${activeFor(file)}" href="./${file}" data-nav-label="${label.toLowerCase()}">
         <span class="donut-shell-nav-icon">${icon}</span>
         <span>${label}</span>
       </a>
     `)
     .join("");
+}
+
+const NAV_GROUPS = [
+  ["Home", ["dashboard.html"]],
+  ["Learning", ["grades.html", "announcements.html", "events.html", "calendar.html", "attendance.html", "quiz.html"]],
+  ["Connect", ["messages.html", "notifications.html", "savelists.html"]],
+  ["My School", ["profile.html", "leaderboard.html"]],
+  ["Reports", ["student-report.html", "class-report.html"]],
+  ["Manage", ["accounts.html", "activity.html", "student-access.html", "owner.html"]]
+];
+
+function navFile(link) {
+  return (link.getAttribute("href") || "").split("/").pop()?.split(/[?#]/)[0].toLowerCase() || "";
+}
+
+function groupNavigation(nav) {
+  if (!nav || nav.dataset.grouped === "true") return;
+  const links = [...nav.querySelectorAll(":scope > a[href]")];
+  if (!links.length) return;
+  const fragment = document.createDocumentFragment();
+  NAV_GROUPS.forEach(([heading, files]) => {
+    const groupLinks = links.filter((link) => files.includes(navFile(link)));
+    if (!groupLinks.length) return;
+    const section = document.createElement("section");
+    section.className = "donut-shell-nav-group";
+    section.dataset.navGroup = "true";
+    const title = document.createElement("div");
+    title.className = "donut-shell-nav-heading";
+    title.textContent = heading;
+    section.append(title, ...groupLinks);
+    fragment.appendChild(section);
+  });
+  const groupedFiles = NAV_GROUPS.flatMap(([, files]) => files);
+  const remaining = links.filter((link) => !groupedFiles.includes(navFile(link)));
+  if (remaining.length) fragment.append(...remaining);
+  nav.appendChild(fragment);
+  nav.dataset.grouped = "true";
+}
+
+function filterNavigation(nav, query) {
+  const normalized = String(query || "").trim().toLowerCase();
+  nav.querySelectorAll("a[href]").forEach((link) => {
+    const label = link.dataset.navLabel || link.textContent.toLowerCase();
+    link.classList.toggle("donut-nav-filtered", Boolean(normalized) && !label.includes(normalized));
+  });
+  nav.querySelectorAll("[data-nav-group]").forEach((group) => {
+    const hasVisibleLink = [...group.querySelectorAll("a[href]")]
+      .some((link) => !link.classList.contains("donut-nav-filtered") && !link.classList.contains("hidden"));
+    group.classList.toggle("donut-nav-filtered", !hasVisibleLink);
+  });
+}
+
+function setupNavigationSearch(input, nav) {
+  if (!input || !nav || input.dataset.navigationReady === "true") return;
+  input.dataset.navigationReady = "true";
+  input.addEventListener("input", () => filterNavigation(nav, input.value));
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      if (input.value) {
+        input.value = "";
+        filterNavigation(nav, "");
+      } else {
+        closeShell();
+      }
+    }
+    if (event.key === "Enter") {
+      const visibleLinks = [...nav.querySelectorAll("a[href]")]
+        .filter((link) => !link.classList.contains("donut-nav-filtered") && !link.classList.contains("hidden"));
+      if (visibleLinks.length === 1) visibleLinks[0].click();
+    }
+  });
+}
+
+function revealCurrentNavigation(nav) {
+  const current = nav?.querySelector('[aria-current="page"], .active');
+  if (current) requestAnimationFrame(() => current.scrollIntoView({ block: "nearest" }));
+}
+
+function enhanceDashboardSidebar() {
+  const sidebar = document.querySelector(".app-shell .sidebar");
+  const nav = sidebar?.querySelector(".sidebar-nav");
+  if (!sidebar || !nav) return false;
+
+  nav.querySelectorAll(".nav-item").forEach((link) => {
+    link.dataset.navLabel = link.textContent.trim().toLowerCase();
+    const current = navFile(link) === page;
+    link.classList.toggle("active", current);
+    if (current) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+  groupNavigation(nav);
+
+  let search = sidebar.querySelector("#dashboardNavSearch");
+  if (!search) {
+    const searchWrap = document.createElement("div");
+    searchWrap.className = "donut-native-nav-search";
+    searchWrap.innerHTML = `<span aria-hidden="true">⌕</span><input id="dashboardNavSearch" type="search" placeholder="Find a page" autocomplete="off" aria-label="Find a school page">`;
+    nav.before(searchWrap);
+    search = searchWrap.querySelector("input");
+  }
+  setupNavigationSearch(search, nav);
+  revealCurrentNavigation(nav);
+  return true;
 }
 
 function dispatchSettings() {
@@ -422,6 +525,12 @@ function updateShell(profile) {
     return;
   }
 
+  if (document.querySelector(".app-shell .sidebar")) {
+    removeShell();
+    enhanceDashboardSidebar();
+    return;
+  }
+
   let sidebar = document.getElementById("donutShellSidebar");
 
   if (!sidebar) {
@@ -442,9 +551,14 @@ function updateShell(profile) {
   if (profileRole) profileRole.textContent = roleLabel(profile.role);
   if (nav) {
     nav.innerHTML = navItems(profile.role);
+    groupNavigation(nav);
+    const search = sidebar.querySelector("#donutShellNavSearch");
+    setupNavigationSearch(search, nav);
     nav.querySelectorAll("a").forEach((link) => {
+      if (link.classList.contains("active")) link.setAttribute("aria-current", "page");
       link.addEventListener("click", closeShell);
     });
+    revealCurrentNavigation(nav);
   }
 
   document.body.classList.add("donut-shell-active");
@@ -454,6 +568,9 @@ function updateShell(profile) {
 function openShell() {
   document.getElementById("donutShellSidebar")?.classList.add("open");
   document.getElementById("donutShellOverlay")?.classList.add("open");
+  if (window.matchMedia("(max-width: 900px)").matches) {
+    setTimeout(() => document.getElementById("donutShellNavSearch")?.focus(), 120);
+  }
 }
 
 function closeShell() {
@@ -488,6 +605,11 @@ function injectShell(profile) {
         </div>
       </div>
 
+      <label class="donut-shell-nav-search" for="donutShellNavSearch">
+        <span aria-hidden="true">⌕</span>
+        <input id="donutShellNavSearch" type="search" placeholder="Find a page" autocomplete="off" aria-label="Find a school page">
+      </label>
+
       <nav class="donut-shell-nav">${navItems(profile.role)}</nav>
 
       <div class="donut-shell-spacer"></div>
@@ -504,6 +626,12 @@ function injectShell(profile) {
   document.querySelector(".donut-shell-profile-name").textContent = name;
   document.body.classList.add("donut-shell-active");
   applySidebarCollapsed();
+
+  const nav = document.querySelector(".donut-shell-nav");
+  groupNavigation(nav);
+  setupNavigationSearch(document.getElementById("donutShellNavSearch"), nav);
+  nav?.querySelector(".active")?.setAttribute("aria-current", "page");
+  revealCurrentNavigation(nav);
 
   document.getElementById("donutShellMenuButton")?.addEventListener("click", openShell);
   document.getElementById("donutShellCollapseButton")?.addEventListener("click", toggleSidebarCollapsed);
