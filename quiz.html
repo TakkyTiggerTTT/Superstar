@@ -299,6 +299,11 @@
                 <input id="quizTitle" type="text" maxlength="120" placeholder="Example: Science Chapter 1 Quiz" required>
               </div>
               <div class="field">
+                <label for="quizGrade">Grade / class curriculum</label>
+                <select id="quizGrade" required></select>
+                <p class="note">Choose a grade to browse its subjects and subcategories. Select the quiz recipients separately below.</p>
+              </div>
+              <div class="field">
                 <label for="quizSubject">Subject</label>
                 <select id="quizSubject" required></select>
               </div>
@@ -510,6 +515,7 @@
       openAttemptCount: document.getElementById("openAttemptCount"),
       quizForm: document.getElementById("quizForm"),
       quizTitle: document.getElementById("quizTitle"),
+      quizGrade: document.getElementById("quizGrade"),
       quizSubject: document.getElementById("quizSubject"),
       quizCategory: document.getElementById("quizCategory"),
       categoryPointInfo: document.getElementById("categoryPointInfo"),
@@ -658,10 +664,35 @@
         : `<div class="empty">No students yet.</div>`;
     }
 
+    function itemVisibleToGrade(item, classId, defaultMode) {
+      if (!item || !classId) return false;
+      const mode = item.visibilityMode || defaultMode;
+      if (mode !== "selected") return true;
+      const classIds = Array.isArray(item.classIds) ? item.classIds : [];
+      if (classIds.includes(classId)) return true;
+      const studentIds = Array.isArray(item.studentIds) ? item.studentIds : [];
+      return studentIds.some((studentId) => getUser(studentId)?.classId === classId);
+    }
+
+    function syncQuizGradeSelect() {
+      fillSelect(els.quizGrade, data.classes, "Select grade / class", (item) => item.name || "Unnamed grade");
+    }
+
     function syncQuizSelects() {
-      fillSelect(els.quizSubject, data.subjects, "Select subject", (item) => item.name || "Unnamed subject");
-      const categories = data.categories.filter((item) => item.subjectId === els.quizSubject.value);
-      fillSelect(els.quizCategory, categories, "Select subcategory", (item) => item.name || "Unnamed item");
+      const classId = els.quizGrade.value;
+      const subjects = classId
+        ? data.subjects.filter((item) => itemVisibleToGrade(item, classId, "all"))
+        : [];
+      fillSelect(els.quizSubject, subjects, classId ? "Select subject" : "Select a grade first", (item) => item.name || "Unnamed subject");
+      els.quizSubject.disabled = !classId;
+
+      const categories = classId
+        ? data.categories.filter((item) =>
+            item.subjectId === els.quizSubject.value && itemVisibleToGrade(item, classId, "inherit")
+          )
+        : [];
+      fillSelect(els.quizCategory, categories, els.quizSubject.value ? "Select subcategory" : "Select a subject first", (item) => item.name || "Unnamed item");
+      els.quizCategory.disabled = !els.quizSubject.value;
       updateCategoryPointInfo();
     }
 
@@ -1034,6 +1065,7 @@
       els.submittedCount.textContent = String(submitted);
       els.gradedCount.textContent = String(graded);
       els.openAttemptCount.textContent = String(submitted);
+      syncQuizGradeSelect();
       syncQuizSelects();
       renderTargetChecks();
       restoreQuizBuilderQuestions();
@@ -1049,6 +1081,7 @@
         return;
       }
       els.adminQuizList.innerHTML = data.quizzes.map((quiz) => {
+        const curriculum = quiz.curriculumClassName || getClass(quiz.curriculumClassId)?.name || "";
         const subject = getSubject(quiz.subjectId)?.name || quiz.subjectName || "Subject";
         const category = getCategory(quiz.categoryId)?.name || quiz.categoryName || "Category";
         const attempts = data.attempts.filter((attempt) => attempt.quizId === quiz.id);
@@ -1057,7 +1090,7 @@
             <div class="item-head">
               <div>
                 <h3>${escapeHtml(quiz.title)}</h3>
-                <div class="meta">${escapeHtml(subject)} → ${escapeHtml(category)} · ${quiz.questionCount || (quiz.questions || []).length} questions · Quiz total ${quiz.totalPoints || pointsTotal(quiz)} points · Subcategory total ${escapeHtml(getCategory(quiz.categoryId)?.maxScore || "not set")} · ${attempts.length} attempts · ${quiz.allowRetakes === false ? "Retakes off" : "Retakes on"} · TTS ${quizAllowsTts(quiz) ? "on" : "off"}${quiz.timeLimitMinutes ? ` · Timer ${quiz.timeLimitMinutes} min` : ""}</div>
+                <div class="meta">${curriculum ? `${escapeHtml(curriculum)} · ` : ""}${escapeHtml(subject)} → ${escapeHtml(category)} · ${quiz.questionCount || (quiz.questions || []).length} questions · Quiz total ${quiz.totalPoints || pointsTotal(quiz)} points · Subcategory total ${escapeHtml(getCategory(quiz.categoryId)?.maxScore || "not set")} · ${attempts.length} attempts · ${quiz.allowRetakes === false ? "Retakes off" : "Retakes on"} · TTS ${quizAllowsTts(quiz) ? "on" : "off"}${quiz.timeLimitMinutes ? ` · Timer ${quiz.timeLimitMinutes} min` : ""}</div>
                 <div class="meta">Recipients: ${escapeHtml((quiz.recipientNames || []).join(", ") || "Selected students")}</div>
               </div>
               <button class="button danger" data-delete-quiz="${escapeHtml(quiz.id)}" type="button">Delete</button>
@@ -1298,7 +1331,7 @@
             <div class="item-head">
               <div>
                 <h3>${escapeHtml(quiz.title)}</h3>
-                <div class="meta">${escapeHtml(quiz.subjectName || getSubject(quiz.subjectId)?.name || "Subject")} → ${escapeHtml(quiz.categoryName || getCategory(quiz.categoryId)?.name || "Category")}</div>
+                <div class="meta">${quiz.curriculumClassName ? `${escapeHtml(quiz.curriculumClassName)} · ` : ""}${escapeHtml(quiz.subjectName || getSubject(quiz.subjectId)?.name || "Subject")} → ${escapeHtml(quiz.categoryName || getCategory(quiz.categoryId)?.name || "Category")}</div>
                 <div class="meta">${quiz.questionCount || (quiz.questions || []).length} questions · Quiz total ${quiz.totalPoints || pointsTotal(quiz)} points · Subcategory total ${escapeHtml(getCategory(quiz.categoryId)?.maxScore || "not set")} · ${quiz.allowRetakes === false ? "Retakes off" : "Retakes on"} · TTS ${quizAllowsTts(quiz) ? "on" : "off"}${quiz.timeLimitMinutes ? ` · Timer ${quiz.timeLimitMinutes} min` : ""}</div>
                 ${draft ? `<div class="meta correct">Saved draft from ${escapeHtml(new Date(draft.savedAt).toLocaleString())}.</div>` : isRetake ? `<div class="meta">You already submitted ${attemptsForQuiz.length} attempt${attemptsForQuiz.length === 1 ? "" : "s"}. This will create a new retake.</div>` : ""}
               </div>
@@ -1348,6 +1381,7 @@
       els.createMessage.textContent = "";
 
       const title = els.quizTitle.value.trim();
+      const curriculumClass = getClass(els.quizGrade.value);
       const subject = getSubject(els.quizSubject.value);
       const category = getCategory(els.quizCategory.value);
       const classIds = selectedValues(els.classTargets);
@@ -1358,9 +1392,9 @@
       for (const student of [...classStudents, ...directStudents]) recipientsMap.set(student.id, student);
       const recipients = [...recipientsMap.values()];
 
-      if (!title || !subject || !category) {
+      if (!title || !curriculumClass || !subject || !category) {
         els.createMessage.className = "message err";
-        els.createMessage.textContent = "Enter a title, subject, and subcategory.";
+        els.createMessage.textContent = "Enter a title and select a grade, subject, and subcategory.";
         return;
       }
       if (recipients.length === 0) {
@@ -1396,6 +1430,8 @@
         const totalPoints = safeQuestions.reduce((sum, question) => sum + question.points, 0);
         const quizRef = await addDoc(collection(db, "quizzes"), {
           title,
+          curriculumClassId: curriculumClass.id,
+          curriculumClassName: curriculumClass.name || "Grade",
           subjectId: subject.id,
           subjectName: subject.name || "Subject",
           categoryId: category.id,
@@ -1422,6 +1458,8 @@
         if (els.allowRetakes) els.allowRetakes.checked = true;
         if (els.allowTts) els.allowTts.checked = true;
         if (els.timeLimitMinutes) els.timeLimitMinutes.value = "0";
+        els.quizGrade.value = "";
+        syncQuizSelects();
         questions = [{ id: uid(), text: "", points: 1, type: "text", options: [] }];
         clearQuizBuilderDraft();
         await loadAdminData();
@@ -1449,7 +1487,7 @@
       els.ttsControls.classList.toggle("hidden", !ttsAllowed);
       els.stopTtsButton.classList.toggle("hidden", !ttsAllowed);
       els.takeQuizTitle.textContent = previousAttempts.length > 0 ? `${quiz.title} — Retake ${previousAttempts.length + 1}` : quiz.title;
-      els.takeQuizMeta.textContent = `${quiz.subjectName || "Subject"} → ${quiz.categoryName || "Category"} · ${quiz.totalPoints || pointsTotal(quiz)} points${quiz.timeLimitMinutes ? ` · Timer ${quiz.timeLimitMinutes} minutes` : ""}${previousAttempts.length > 0 ? ` · Retake ${previousAttempts.length + 1}` : ""}`;
+      els.takeQuizMeta.textContent = `${quiz.curriculumClassName ? `${quiz.curriculumClassName} · ` : ""}${quiz.subjectName || "Subject"} → ${quiz.categoryName || "Category"} · ${quiz.totalPoints || pointsTotal(quiz)} points${quiz.timeLimitMinutes ? ` · Timer ${quiz.timeLimitMinutes} minutes` : ""}${previousAttempts.length > 0 ? ` · Retake ${previousAttempts.length + 1}` : ""}`;
       els.takeQuestions.innerHTML = (quiz.questions || []).map((question, index) => {
         const type = normalizeQuestionType(question.type);
         const answerChoices = choicesForQuestion(question);
@@ -1549,6 +1587,8 @@
         const payload = {
           quizId: String(activeQuiz.id),
           quizTitle: String(activeQuiz.title || "Quiz"),
+          curriculumClassId: String(activeQuiz.curriculumClassId || ""),
+          curriculumClassName: String(activeQuiz.curriculumClassName || ""),
           subjectId: String(activeQuiz.subjectId || ""),
           subjectName: String(activeQuiz.subjectName || "Subject"),
           categoryId: String(activeQuiz.categoryId || ""),
@@ -1728,6 +1768,7 @@
       });
     });
 
+    els.quizGrade.addEventListener("change", syncQuizSelects);
     els.quizSubject.addEventListener("change", syncQuizSelects);
     els.quizCategory.addEventListener("change", updateCategoryPointInfo);
     els.addQuestionButton.addEventListener("click", () => {
