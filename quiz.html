@@ -143,6 +143,8 @@
     .question-actions { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
     .question-image { max-width: 100%; border-radius: 14px; border: 1px solid var(--border); margin: 10px 0 14px; display:block; }
     .timer-box { margin: 12px 0; padding: 12px 14px; border: 1px solid rgba(255,183,77,.35); border-radius: 13px; background: rgba(255,183,77,.1); color: var(--accent); font-weight: 900; }
+    .draft-status { min-height: 22px; margin: -2px 0 14px; color: var(--muted); font-size: .9rem; font-weight: 750; }
+    .draft-status.saved { color: var(--success); }
     .tts-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin: 10px 0 14px; }
     .tts-setting { display:flex; align-items:center; gap:8px; min-width: 190px; color:#dce4f7; font-size:.9rem; font-weight:800; }
     .tts-setting input { width: 104px; accent-color: var(--accent); }
@@ -444,6 +446,7 @@
           </div>
         </div>
         <div class="timer-box hidden" id="quizTimerBox">No timer</div>
+        <div class="draft-status" id="quizDraftStatus" aria-live="polite">Answers save automatically on this device.</div>
         <div class="tts-row" id="ttsControls">
           <span class="tts-help">Use 🔊 Read question to hear each question and choices aloud.</span>
           <label class="tts-setting" for="ttsRate">
@@ -543,6 +546,7 @@
       takeQuizTitle: document.getElementById("takeQuizTitle"),
       takeQuizMeta: document.getElementById("takeQuizMeta"),
       quizTimerBox: document.getElementById("quizTimerBox"),
+      quizDraftStatus: document.getElementById("quizDraftStatus"),
       ttsControls: document.getElementById("ttsControls"),
       takeQuestions: document.getElementById("takeQuestions"),
       stopTtsButton: document.getElementById("stopTtsButton"),
@@ -565,8 +569,10 @@
     let activeGradeAttempt = null;
     let quizTimerInterval = null;
     let quizDeadline = 0;
+    let draftSaveTimeout = null;
     const TTS_DEFAULTS = { rate: 0.92, volume: 1 };
     const TTS_SETTINGS_KEY = "superstarQuizTtsSettings";
+    const QUIZ_DRAFT_PREFIX = "superstarQuizDraft";
 
     function isAdminRole(role) {
       return role === "admin" || role === "co-owner" || role === "owner";
@@ -783,11 +789,11 @@
       if (els.quizTimerBox) els.quizTimerBox.classList.add("hidden");
     }
 
-    function startQuizTimer(minutes) {
+    function startQuizTimer(minutes, savedDeadline = 0) {
       clearQuizTimer();
       const total = Number(minutes || 0);
       if (!Number.isFinite(total) || total <= 0) return;
-      quizDeadline = Date.now() + total * 60 * 1000;
+      quizDeadline = Number(savedDeadline) > 0 ? Number(savedDeadline) : Date.now() + total * 60 * 1000;
       els.quizTimerBox.classList.remove("hidden");
       const tick = () => {
         const remaining = Math.max(0, quizDeadline - Date.now());
@@ -801,6 +807,106 @@
       };
       tick();
       quizTimerInterval = setInterval(tick, 1000);
+    }
+
+    function draftOwnerId() {
+      return String(auth.currentUser?.uid || profile?.id || "");
+    }
+
+    function quizDraftKey(quizId) {
+      return `${QUIZ_DRAFT_PREFIX}.${draftOwnerId()}.${String(quizId)}`;
+    }
+
+    function activeQuizDraftKey() {
+      return `${QUIZ_DRAFT_PREFIX}.active.${draftOwnerId()}`;
+    }
+
+    function readQuizDraft(quizId) {
+      const ownerId = draftOwnerId();
+      if (!ownerId || !quizId) return null;
+      try {
+        const draft = JSON.parse(localStorage.getItem(quizDraftKey(quizId)) || "null");
+        if (!draft || draft.ownerId !== ownerId || draft.quizId !== String(quizId) || typeof draft.answers !== "object") return null;
+        return draft;
+      } catch {
+        localStorage.removeItem(quizDraftKey(quizId));
+        return null;
+      }
+    }
+
+    function collectDraftAnswers() {
+      const answers = {};
+      for (const question of activeQuiz?.questions || []) {
+        const questionId = String(question.id || "");
+        if (!questionId) continue;
+        const type = normalizeQuestionType(question.type);
+        const input = type === "choice" || type === "truefalse"
+          ? els.takeQuestions.querySelector(`[data-student-answer-choice="${CSS.escape(questionId)}"]:checked`)
+          : els.takeQuestions.querySelector(`[data-student-answer="${CSS.escape(questionId)}"]`);
+        answers[questionId] = String(input?.value || "");
+      }
+      return answers;
+    }
+
+    function setDraftStatus(message, saved = false) {
+      els.quizDraftStatus.textContent = message;
+      els.quizDraftStatus.classList.toggle("saved", saved);
+    }
+
+    function saveActiveQuizDraft() {
+      if (!activeQuiz || !draftOwnerId()) return;
+      const draft = {
+        version: 1,
+        ownerId: draftOwnerId(),
+        quizId: String(activeQuiz.id),
+        attemptNumber: activeStudentAttempts().filter((attempt) => attempt.quizId === activeQuiz.id).length + 1,
+        answers: collectDraftAnswers(),
+        deadline: Number(quizDeadline || 0),
+        savedAt: Date.now()
+      };
+      try {
+        localStorage.setItem(quizDraftKey(activeQuiz.id), JSON.stringify(draft));
+        localStorage.setItem(activeQuizDraftKey(), String(activeQuiz.id));
+        setDraftStatus(`Draft saved at ${new Date(draft.savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`, true);
+      } catch (error) {
+        console.error("Could not save quiz draft", error);
+        setDraftStatus("This browser could not save your draft.");
+      }
+    }
+
+    function scheduleQuizDraftSave() {
+      clearTimeout(draftSaveTimeout);
+      setDraftStatus("Saving draft...");
+      draftSaveTimeout = setTimeout(saveActiveQuizDraft, 350);
+    }
+
+    function restoreQuizDraft(draft) {
+      if (!draft) return;
+      for (const question of activeQuiz?.questions || []) {
+        const questionId = String(question.id || "");
+        const answer = String(draft.answers?.[questionId] || "");
+        if (!answer) continue;
+        const type = normalizeQuestionType(question.type);
+        if (type === "choice" || type === "truefalse") {
+          const choices = [...els.takeQuestions.querySelectorAll(`[data-student-answer-choice="${CSS.escape(questionId)}"]`)];
+          const selected = choices.find((input) => input.value === answer);
+          if (selected) selected.checked = true;
+        } else {
+          const input = els.takeQuestions.querySelector(`[data-student-answer="${CSS.escape(questionId)}"]`);
+          if (input) input.value = answer;
+        }
+      }
+      setDraftStatus(`Draft restored from ${new Date(draft.savedAt).toLocaleString()}.`, true);
+    }
+
+    function clearQuizDraft(quizId) {
+      if (!quizId || !draftOwnerId()) return;
+      localStorage.removeItem(quizDraftKey(quizId));
+      if (localStorage.getItem(activeQuizDraftKey()) === String(quizId)) localStorage.removeItem(activeQuizDraftKey());
+    }
+
+    function clearActiveQuizDraftPointer() {
+      if (draftOwnerId()) localStorage.removeItem(activeQuizDraftKey());
     }
 
     async function writeLog(action, targetId = "", targetName = "") {
@@ -843,6 +949,12 @@
       data.quizzes = snapshotToArray(quizzesSnap).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
       data.attempts = snapshotToArray(attemptsSnap).sort((a, b) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0));
       renderStudent();
+      const activeDraftQuizId = localStorage.getItem(activeQuizDraftKey());
+      if (!activeQuiz && activeDraftQuizId && data.quizzes.some((quiz) => quiz.id === activeDraftQuizId)) {
+        startQuiz(activeDraftQuizId, { autoResume: true });
+      } else if (activeDraftQuizId && !data.quizzes.some((quiz) => quiz.id === activeDraftQuizId)) {
+        localStorage.removeItem(activeQuizDraftKey());
+      }
     }
 
     async function loadEverything() {
@@ -1121,6 +1233,7 @@
       els.studentQuizList.innerHTML = available.map((quiz) => {
         const attemptsForQuiz = activeStudentAttempts().filter((attempt) => attempt.quizId === quiz.id);
         const isRetake = attemptsForQuiz.length > 0;
+        const draft = readQuizDraft(quiz.id);
         return `
           <article class="item">
             <div class="item-head">
@@ -1128,9 +1241,9 @@
                 <h3>${escapeHtml(quiz.title)}</h3>
                 <div class="meta">${escapeHtml(quiz.subjectName || getSubject(quiz.subjectId)?.name || "Subject")} → ${escapeHtml(quiz.categoryName || getCategory(quiz.categoryId)?.name || "Category")}</div>
                 <div class="meta">${quiz.questionCount || (quiz.questions || []).length} questions · Quiz total ${quiz.totalPoints || pointsTotal(quiz)} points · Subcategory total ${escapeHtml(getCategory(quiz.categoryId)?.maxScore || "not set")} · ${quiz.allowRetakes === false ? "Retakes off" : "Retakes on"} · TTS ${quizAllowsTts(quiz) ? "on" : "off"}${quiz.timeLimitMinutes ? ` · Timer ${quiz.timeLimitMinutes} min` : ""}</div>
-                ${isRetake ? `<div class="meta">You already submitted ${attemptsForQuiz.length} attempt${attemptsForQuiz.length === 1 ? "" : "s"}. This will create a new retake.</div>` : ""}
+                ${draft ? `<div class="meta correct">Saved draft from ${escapeHtml(new Date(draft.savedAt).toLocaleString())}.</div>` : isRetake ? `<div class="meta">You already submitted ${attemptsForQuiz.length} attempt${attemptsForQuiz.length === 1 ? "" : "s"}. This will create a new retake.</div>` : ""}
               </div>
-              <button class="button accent" data-start-quiz="${escapeHtml(quiz.id)}" type="button">${isRetake ? "Retake" : "Start"}</button>
+              <button class="button accent" data-start-quiz="${escapeHtml(quiz.id)}" type="button">${draft ? "Resume" : isRetake ? "Retake" : "Start"}</button>
             </div>
             ${quiz.instructions ? `<p class="note">${escapeHtml(quiz.instructions)}</p>` : ""}
           </article>
@@ -1261,7 +1374,7 @@
       }
     }
 
-    function startQuiz(quizId) {
+    function startQuiz(quizId, options = {}) {
       const quiz = data.quizzes.find((item) => item.id === quizId);
       if (!quiz) return;
       const previousAttempts = activeStudentAttempts().filter((attempt) => attempt.quizId === quiz.id);
@@ -1270,6 +1383,7 @@
         return;
       }
       activeQuiz = quiz;
+      const draft = readQuizDraft(quiz.id);
       const ttsAllowed = quizAllowsTts(quiz);
       stopQuizSpeech();
       els.ttsControls.classList.toggle("hidden", !ttsAllowed);
@@ -1318,8 +1432,10 @@
       els.takeMessage.textContent = "";
       els.takeQuizPanel.classList.remove("hidden");
       els.availablePanel.classList.add("hidden");
-      startQuizTimer(quiz.timeLimitMinutes || 0);
-      els.takeQuizPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+      restoreQuizDraft(draft);
+      startQuizTimer(quiz.timeLimitMinutes || 0, draft?.deadline || 0);
+      saveActiveQuizDraft();
+      els.takeQuizPanel.scrollIntoView({ behavior: options.autoResume ? "auto" : "smooth", block: "start" });
     }
 
     async function submitQuiz(event, autoSubmit = false) {
@@ -1392,6 +1508,8 @@
 
         clearQuizTimer();
         stopQuizSpeech();
+        clearTimeout(draftSaveTimeout);
+        clearQuizDraft(activeQuiz.id);
         activeQuiz = null;
         els.takeQuizPanel.classList.add("hidden");
         els.availablePanel.classList.remove("hidden");
@@ -1636,15 +1754,21 @@
       const text = event.target.dataset.speakQuestion;
       if (text) speakQuizText(text);
     });
+    els.takeQuestions.addEventListener("input", scheduleQuizDraftSave);
+    els.takeQuestions.addEventListener("change", scheduleQuizDraftSave);
     els.ttsRate.addEventListener("input", handleTtsSettingsChange);
     els.ttsVolume.addEventListener("input", handleTtsSettingsChange);
     els.stopTtsButton.addEventListener("click", stopQuizSpeech);
     els.cancelTakeButton.addEventListener("click", () => {
+      clearTimeout(draftSaveTimeout);
+      saveActiveQuizDraft();
+      clearActiveQuizDraftPointer();
       stopQuizSpeech();
       clearQuizTimer();
       activeQuiz = null;
       els.takeQuizPanel.classList.add("hidden");
       els.availablePanel.classList.remove("hidden");
+      renderStudent();
     });
     els.manualGradeQuestions.addEventListener("input", updateManualGradeTotal);
     els.manualGradeQuestions.addEventListener("change", updateManualGradeTotal);
@@ -1654,7 +1778,11 @@
       els.manualGradePanel.classList.add("hidden");
     });
     els.takeQuizForm.addEventListener("submit", submitQuiz);
-    window.addEventListener("beforeunload", stopQuizSpeech);
+    window.addEventListener("beforeunload", () => {
+      clearTimeout(draftSaveTimeout);
+      saveActiveQuizDraft();
+      stopQuizSpeech();
+    });
 
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
