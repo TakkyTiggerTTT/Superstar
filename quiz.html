@@ -570,6 +570,7 @@
     let quizTimerInterval = null;
     let quizDeadline = 0;
     let draftSaveTimeout = null;
+    let quizBuilderDraftSaveTimeout = null;
     const TTS_DEFAULTS = { rate: 0.92, volume: 1 };
     const TTS_SETTINGS_KEY = "superstarQuizTtsSettings";
     const QUIZ_DRAFT_PREFIX = "superstarQuizDraft";
@@ -778,6 +779,63 @@
       });
     }
 
+    function quizBuilderDraftKey() {
+      return `superstarQuizBuilderDraft.${String(auth.currentUser?.uid || profile?.id || "")}`;
+    }
+
+    function readQuizBuilderDraft() {
+      if (!auth.currentUser?.uid) return null;
+      try {
+        const draft = JSON.parse(localStorage.getItem(quizBuilderDraftKey()) || "null");
+        return draft?.ownerId === auth.currentUser.uid && Array.isArray(draft.questions) ? draft : null;
+      } catch {
+        localStorage.removeItem(quizBuilderDraftKey());
+        return null;
+      }
+    }
+
+    function restoreQuizBuilderQuestions() {
+      const draft = readQuizBuilderDraft();
+      if (!draft?.questions?.length) return;
+      questions = draft.questions.map((question) => ({
+        id: String(question.id || uid()),
+        text: String(question.text || ""),
+        points: Math.max(0.5, Number(question.points || 1)),
+        type: normalizeQuestionType(question.type),
+        options: Array.isArray(question.options) ? question.options.map((option) => String(option)) : [],
+        imageUrl: String(question.imageUrl || "")
+      }));
+    }
+
+    function saveQuizBuilderDraft() {
+      if (!isAdminRole(profile?.role) || !auth.currentUser?.uid || !els.questionBuilder.children.length) return;
+      collectQuestionsFromDom();
+      const meaningful = questions.length > 1 || questions.some((question) =>
+        question.text || question.imageUrl || question.type !== "text" || Number(question.points) !== 1 || (question.options || []).some(Boolean)
+      );
+      if (!meaningful) {
+        localStorage.removeItem(quizBuilderDraftKey());
+        return;
+      }
+      localStorage.setItem(quizBuilderDraftKey(), JSON.stringify({
+        version: 1,
+        ownerId: auth.currentUser.uid,
+        questions,
+        savedAt: Date.now()
+      }));
+    }
+
+    function scheduleQuizBuilderDraftSave() {
+      clearTimeout(quizBuilderDraftSaveTimeout);
+      quizBuilderDraftSaveTimeout = setTimeout(saveQuizBuilderDraft, 350);
+    }
+
+    function clearQuizBuilderDraft() {
+      clearTimeout(quizBuilderDraftSaveTimeout);
+      localStorage.removeItem(quizBuilderDraftKey());
+      window.DonutDrafts?.clear(els.quizForm);
+    }
+
     function normalizeAnswer(value) {
       return String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
     }
@@ -978,6 +1036,7 @@
       els.openAttemptCount.textContent = String(submitted);
       syncQuizSelects();
       renderTargetChecks();
+      restoreQuizBuilderQuestions();
       renderQuestionBuilder();
       renderAdminQuizzes();
       renderAttemptTable();
@@ -1364,6 +1423,7 @@
         if (els.allowTts) els.allowTts.checked = true;
         if (els.timeLimitMinutes) els.timeLimitMinutes.value = "0";
         questions = [{ id: uid(), text: "", points: 1, type: "text", options: [] }];
+        clearQuizBuilderDraft();
         await loadAdminData();
       } catch (error) {
         console.error(error);
@@ -1531,6 +1591,7 @@
       const attempt = data.attempts.find((item) => item.id === attemptId);
       if (!attempt) return;
       activeGradeAttempt = attempt;
+      window.DonutDrafts?.setContext(els.manualGradeForm, attempt.id, false);
       const quiz = data.quizzes.find((item) => item.id === attempt.quizId);
       const student = getUser(attempt.studentId);
       const category = getCategory(attempt.categoryId);
@@ -1573,6 +1634,8 @@
           </div>
         `;
       }).join("");
+      updateManualGradeTotal();
+      window.DonutDrafts?.restore(els.manualGradeForm);
       updateManualGradeTotal();
       els.manualGradePanel.classList.remove("hidden");
       els.manualGradePanel.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1620,6 +1683,7 @@
         gradedAt: serverTimestamp()
       });
       await writeLog("Graded quiz attempt", activeGradeAttempt.id, `${activeGradeAttempt.studentName || "Student"} · ${activeGradeAttempt.quizTitle || "Quiz"}`);
+      window.DonutDrafts?.clear(els.manualGradeForm);
       activeGradeAttempt = null;
       els.manualGradePanel.classList.add("hidden");
       await loadAdminData();
@@ -1670,6 +1734,7 @@
       collectQuestionsFromDom();
       questions.push({ id: uid(), text: "", points: 1, type: "text", options: [] });
       renderQuestionBuilder();
+      scheduleQuizBuilderDraftSave();
     });
     els.questionBuilder.addEventListener("click", (event) => {
       const removeId = event.target.dataset.removeQuestion;
@@ -1724,14 +1789,19 @@
       }
 
       renderQuestionBuilder();
+      scheduleQuizBuilderDraftSave();
     });
     els.questionBuilder.addEventListener("change", (event) => {
       if (event.target.matches("[data-question-type]")) {
         collectQuestionsFromDom();
         renderQuestionBuilder();
+        scheduleQuizBuilderDraftSave();
       }
     });
-    els.questionBuilder.addEventListener("input", updateCategoryPointInfo);
+    els.questionBuilder.addEventListener("input", () => {
+      updateCategoryPointInfo();
+      scheduleQuizBuilderDraftSave();
+    });
     setTtsSettings(loadTtsSettings());
 
     els.publishQuizButton.addEventListener("click", publishQuiz);
@@ -1781,6 +1851,8 @@
     window.addEventListener("beforeunload", () => {
       clearTimeout(draftSaveTimeout);
       saveActiveQuizDraft();
+      clearTimeout(quizBuilderDraftSaveTimeout);
+      saveQuizBuilderDraft();
       stopQuizSpeech();
     });
 

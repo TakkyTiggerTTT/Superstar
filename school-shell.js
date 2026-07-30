@@ -30,6 +30,15 @@ let profileResolved = false;
 let unsubscribeProfile = null;
 
 const SIDEBAR_COLLAPSE_KEY = "superstar.sidebarCollapsed";
+const FORM_DRAFT_PREFIX = "superstar.formDraft";
+const DRAFT_EXCLUDED_FORM_PATTERN = /(login|sign[-_]?in|auth|password|ban|delete|takequiz)/i;
+const draftTouchedFields = new WeakSet();
+const draftSaveTimers = new Map();
+let draftUserId = "";
+let draftObserver = null;
+let draftRestoreTimer = null;
+let draftListenersReady = false;
+let restoringDraft = false;
 
 function sidebarCollapsed() {
   return localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === "1";
@@ -54,6 +63,235 @@ function toggleSidebarCollapsed() {
     localStorage.removeItem(SIDEBAR_COLLAPSE_KEY);
   }
   applySidebarCollapsed();
+}
+
+function formDraftId(form) {
+  if (!(form instanceof HTMLFormElement)) return "";
+  if (form.id) return form.id;
+  if (form.getAttribute("name")) return form.getAttribute("name");
+  return `form-${[...document.forms].indexOf(form)}`;
+}
+
+function formUsesDrafts(form) {
+  const id = formDraftId(form);
+  return Boolean(
+    draftUserId &&
+    id &&
+    form.dataset.noDraft !== "true" &&
+    !DRAFT_EXCLUDED_FORM_PATTERN.test(id)
+  );
+}
+
+function draftFieldKey(field, form) {
+  if (!(field instanceof HTMLElement)) return "";
+  if (field.dataset.draftKey) return `key:${field.dataset.draftKey}`;
+  if (field.id) return `id:${field.id}`;
+  const type = String(field.getAttribute("type") || "").toLowerCase();
+  const name = field.getAttribute("name");
+  if (type === "radio" && name) return `radio:${name}`;
+  if (type === "checkbox") {
+    const group = name || field.closest("[id]")?.id || "checkbox";
+    return `checkbox:${group}:${field.getAttribute("value") || [...form.elements].indexOf(field)}`;
+  }
+  if (name) return `name:${name}`;
+  if (field.isContentEditable) return "";
+  return `field:${[...form.querySelectorAll("input, select, textarea")].indexOf(field)}`;
+}
+
+function draftFieldAllowed(field) {
+  if (!(field instanceof HTMLElement) || field.dataset.noDraft === "true") return false;
+  if (field.isContentEditable) return true;
+  if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement)) return false;
+  const type = String(field.type || "").toLowerCase();
+  if (["password", "file", "submit", "button", "reset", "hidden", "search"].includes(type)) return false;
+  const autocomplete = String(field.getAttribute("autocomplete") || "").toLowerCase();
+  return !["current-password", "new-password", "one-time-code"].includes(autocomplete);
+}
+
+function formDraftKey(form) {
+  const context = encodeURIComponent(String(form.dataset.draftContext || "default"));
+  return `${FORM_DRAFT_PREFIX}.${draftUserId}.${page}.${formDraftId(form)}.${context}`;
+}
+
+function safeDraftHtml(html) {
+  const template = document.createElement("template");
+  template.innerHTML = String(html || "");
+  template.content.querySelectorAll("script, style, iframe, object, embed, link, meta").forEach((node) => node.remove());
+  template.content.querySelectorAll("*").forEach((node) => {
+    [...node.attributes].forEach((attribute) => {
+      const name = attribute.name.toLowerCase();
+      const value = attribute.value.trim().toLowerCase();
+      if (name.startsWith("on") || ((name === "href" || name === "src") && value.startsWith("javascript:"))) {
+        node.removeAttribute(attribute.name);
+      }
+    });
+  });
+  return template.innerHTML;
+}
+
+function readFormDraft(form) {
+  if (!formUsesDrafts(form)) return null;
+  try {
+    const draft = JSON.parse(localStorage.getItem(formDraftKey(form)) || "null");
+    return draft?.userId === draftUserId && draft?.page === page && draft?.fields ? draft : null;
+  } catch {
+    localStorage.removeItem(formDraftKey(form));
+    return null;
+  }
+}
+
+function serializeFormDraft(form) {
+  const fields = {};
+  const controls = form.querySelectorAll("input, select, textarea, [contenteditable='true']");
+  controls.forEach((field) => {
+    if (!draftFieldAllowed(field)) return;
+    const key = draftFieldKey(field, form);
+    if (!key) return;
+    const type = String(field.getAttribute("type") || "").toLowerCase();
+    if (type === "radio") {
+      if (field.checked) fields[key] = { type: "radio", value: field.value };
+    } else if (type === "checkbox") {
+      fields[key] = { type: "checkbox", value: field.checked };
+    } else if (field.isContentEditable) {
+      fields[key] = { type: "html", value: safeDraftHtml(field.innerHTML) };
+    } else if (field instanceof HTMLSelectElement && field.multiple) {
+      fields[key] = { type: "select-multiple", value: [...field.selectedOptions].map((option) => option.value) };
+    } else {
+      fields[key] = { type: "value", value: field.value };
+    }
+  });
+  return fields;
+}
+
+function saveFormDraft(form) {
+  if (!formUsesDrafts(form)) return;
+  try {
+    localStorage.setItem(formDraftKey(form), JSON.stringify({
+      version: 1,
+      userId: draftUserId,
+      page,
+      formId: formDraftId(form),
+      fields: serializeFormDraft(form),
+      savedAt: Date.now()
+    }));
+  } catch (error) {
+    console.warn("Could not save form draft:", error);
+  }
+}
+
+function scheduleFormDraftSave(form) {
+  if (!formUsesDrafts(form)) return;
+  clearTimeout(draftSaveTimers.get(form));
+  draftSaveTimers.set(form, setTimeout(() => {
+    draftSaveTimers.delete(form);
+    saveFormDraft(form);
+  }, 350));
+}
+
+function clearFormDraft(form) {
+  if (!(form instanceof HTMLFormElement) || !draftUserId) return;
+  clearTimeout(draftSaveTimers.get(form));
+  draftSaveTimers.delete(form);
+  localStorage.removeItem(formDraftKey(form));
+  form.querySelectorAll("[data-draft-restored]").forEach((field) => field.removeAttribute("data-draft-restored"));
+}
+
+function showDraftRestored() {
+  let status = document.getElementById("donutDraftStatus");
+  if (!status) {
+    status = document.createElement("div");
+    status.id = "donutDraftStatus";
+    status.className = "donut-draft-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    document.body.appendChild(status);
+  }
+  status.textContent = "Draft restored";
+  status.classList.add("visible");
+  clearTimeout(showDraftRestored.timeoutId);
+  showDraftRestored.timeoutId = setTimeout(() => status.classList.remove("visible"), 2200);
+}
+
+function restoreFormDraft(form) {
+  const draft = readFormDraft(form);
+  if (!draft) return false;
+  let restored = false;
+  restoringDraft = true;
+  form.querySelectorAll("input, select, textarea, [contenteditable='true']").forEach((field) => {
+    if (!draftFieldAllowed(field) || draftTouchedFields.has(field) || field.dataset.draftRestored === "true") return;
+    const saved = draft.fields[draftFieldKey(field, form)];
+    if (!saved) return;
+    let applied = true;
+    if (saved.type === "radio") {
+      field.checked = field.value === saved.value;
+    } else if (saved.type === "checkbox") {
+      field.checked = saved.value === true;
+    } else if (saved.type === "html" && field.isContentEditable) {
+      field.innerHTML = safeDraftHtml(saved.value);
+    } else if (saved.type === "select-multiple" && field instanceof HTMLSelectElement) {
+      const values = Array.isArray(saved.value) ? saved.value : [];
+      field.options.forEach((option) => { option.selected = values.includes(option.value); });
+    } else if ("value" in field) {
+      const value = String(saved.value ?? "");
+      if (field instanceof HTMLSelectElement && value && ![...field.options].some((option) => option.value === value)) {
+        applied = false;
+      } else {
+        field.value = value;
+      }
+    }
+    if (!applied) return;
+    field.dataset.draftRestored = "true";
+    restored = true;
+    field.dispatchEvent(new Event(field instanceof HTMLSelectElement || ["checkbox", "radio"].includes(String(field.type).toLowerCase()) ? "change" : "input", { bubbles: true }));
+  });
+  restoringDraft = false;
+  return restored;
+}
+
+function restoreAllFormDrafts() {
+  if (!draftUserId) return;
+  let restored = false;
+  document.querySelectorAll("form").forEach((form) => { restored = restoreFormDraft(form) || restored; });
+  if (restored) showDraftRestored();
+}
+
+function startFormDrafts(user) {
+  draftUserId = String(user?.uid || "");
+  if (!draftUserId || isLoginPage || isMaintenancePage) return;
+  if (!draftListenersReady) {
+    draftListenersReady = true;
+    document.addEventListener("input", (event) => {
+      const field = event.target;
+      const form = field?.closest?.("form");
+      if (!form || restoringDraft || !draftFieldAllowed(field)) return;
+      draftTouchedFields.add(field);
+      scheduleFormDraftSave(form);
+    }, true);
+    document.addEventListener("change", (event) => {
+      const field = event.target;
+      const form = field?.closest?.("form");
+      if (!form || restoringDraft || !draftFieldAllowed(field)) return;
+      draftTouchedFields.add(field);
+      scheduleFormDraftSave(form);
+    }, true);
+    document.addEventListener("reset", (event) => {
+      if (!(event.target instanceof HTMLFormElement)) return;
+      setTimeout(() => clearFormDraft(event.target), 0);
+    }, true);
+    window.addEventListener("pagehide", () => {
+      document.querySelectorAll("form").forEach((form) => {
+        if (draftSaveTimers.has(form)) saveFormDraft(form);
+      });
+    });
+  }
+  clearTimeout(draftRestoreTimer);
+  draftRestoreTimer = setTimeout(restoreAllFormDrafts, 0);
+  draftObserver?.disconnect();
+  draftObserver = new MutationObserver(() => {
+    clearTimeout(draftRestoreTimer);
+    draftRestoreTimer = setTimeout(restoreAllFormDrafts, 120);
+  });
+  draftObserver.observe(document.body, { childList: true, subtree: true });
 }
 
 function isManagementRole(role) {
@@ -360,6 +598,13 @@ onSnapshot(
 onAuthStateChanged(auth, (user) => {
   authResolved = true;
   profileResolved = false;
+  if (user) {
+    startFormDrafts(user);
+  } else {
+    draftUserId = "";
+    draftObserver?.disconnect();
+    draftObserver = null;
+  }
   listenToProfile(user);
 });
 
@@ -380,6 +625,31 @@ window.DonutShell = {
     dispatchProfile();
   },
   logout: logoutEverywhere
+};
+
+window.DonutDrafts = {
+  save(formOrId) {
+    const form = typeof formOrId === "string" ? document.getElementById(formOrId) : formOrId;
+    if (form instanceof HTMLFormElement) saveFormDraft(form);
+  },
+  clear(formOrId) {
+    const form = typeof formOrId === "string" ? document.getElementById(formOrId) : formOrId;
+    if (form instanceof HTMLFormElement) clearFormDraft(form);
+  },
+  restore(formOrId) {
+    const form = typeof formOrId === "string" ? document.getElementById(formOrId) : formOrId;
+    return form instanceof HTMLFormElement ? restoreFormDraft(form) : false;
+  },
+  setContext(formOrId, context, restore = true) {
+    const form = typeof formOrId === "string" ? document.getElementById(formOrId) : formOrId;
+    if (!(form instanceof HTMLFormElement)) return false;
+    if (draftSaveTimers.has(form)) saveFormDraft(form);
+    clearTimeout(draftSaveTimers.get(form));
+    draftSaveTimers.delete(form);
+    form.dataset.draftContext = String(context || "default");
+    form.querySelectorAll("[data-draft-restored]").forEach((field) => field.removeAttribute("data-draft-restored"));
+    return restore ? restoreFormDraft(form) : false;
+  }
 };
 
 // Keep the sidebar correct when returning to the tab after signing in/out elsewhere.

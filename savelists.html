@@ -799,7 +799,7 @@
             <h3 id="editorTitle">Create a Save</h3>
             <p class="panel-note">Add formatted text and up to two compressed pictures.</p>
 
-            <form id="saveForm">
+            <form id="saveForm" data-draft-context="new">
               <div class="field">
                 <label for="saveTitle">Title</label>
                 <input id="saveTitle" type="text" maxlength="120" placeholder="Example: Science project ideas" required>
@@ -1442,6 +1442,8 @@
     }
 
     function resetEditor() {
+      window.DonutDrafts?.clear(elements.saveForm);
+      window.DonutDrafts?.setContext(elements.saveForm, "new", false);
       editingSaveId = null;
       selectedImages = [];
       elements.saveTitle.value = "";
@@ -1458,6 +1460,7 @@
       const save = mySaves.find((item) => item.id === saveId);
       if (!save) return;
 
+      window.DonutDrafts?.setContext(elements.saveForm, save.id, false);
       editingSaveId = save.id;
       selectedImages = (Array.isArray(save.images) ? save.images : [])
         .map(safeImageSource)
@@ -1467,6 +1470,7 @@
       elements.editorTitle.textContent = "Edit Save";
       elements.saveButton.textContent = "Update Save";
       elements.cancelEditButton.classList.remove("hidden");
+      window.DonutDrafts?.restore(elements.saveForm);
       renderImagePreviews();
       document.getElementById("mySavesTab").scrollIntoView({ behavior: "smooth", block: "start" });
     }

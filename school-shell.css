@@ -197,6 +197,30 @@ body.donut-shell-active {
   padding-left: var(--donut-shell-width) !important;
 }
 
+.donut-draft-status {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 10050;
+  max-width: min(280px, calc(100vw - 36px));
+  padding: 10px 14px;
+  border: 1px solid rgba(121, 232, 173, .42);
+  border-radius: 8px;
+  color: #dff9eb;
+  background: #13251d;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, .3);
+  font: 750 .9rem/1.35 Inter, Arial, sans-serif;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+  transition: opacity .18s ease, transform .18s ease;
+}
+
+.donut-draft-status.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 @media (max-width: 900px) {
   body.donut-shell-active { padding-left: 0 !important; }
   .donut-shell-menu-button { display: grid; place-items: center; }
