@@ -1197,6 +1197,7 @@
     }
 
     function isVisibleAnnouncement(announcement) {
+      if (announcement?.kind === "notification") return false;
       const status = announcement?.status || "published";
       if (status === "draft") return false;
       const publishMs = timestampToMillis(announcement.publishAt || announcement.createdAt);
@@ -1325,7 +1326,7 @@
         subjects: snapshotToArray(subjectsSnap),
         categories: snapshotToArray(categoriesSnap),
         grades: snapshotToArray(gradesSnap),
-        announcements: snapshotToArray(announcementsSnap),
+        announcements: snapshotToArray(announcementsSnap).filter((item) => item.kind !== "notification"),
         saves: snapshotToArray(savesSnap),
         quizzes: snapshotToArray(quizzesSnap)
       };

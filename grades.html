@@ -2450,7 +2450,7 @@ async function loadAdminData() {
     subjects: sortByName(snapshotToArray(subjectsSnap)),
     categories: sortByName(snapshotToArray(categoriesSnap)),
     records: snapshotToArray(gradesSnap),
-    announcements: snapshotToArray(announcementsSnap)
+    announcements: snapshotToArray(announcementsSnap).filter((item) => item.kind !== "notification")
   };
 
   renderAdmin();
@@ -2482,7 +2482,7 @@ async function loadStudentData(studentId) {
     subjects: sortByName(snapshotToArray(subjectsSnap)),
     categories: sortByName(snapshotToArray(categoriesSnap)),
     records: snapshotToArray(gradesSnap),
-    announcements: snapshotToArray(announcementsSnap)
+    announcements: snapshotToArray(announcementsSnap).filter((item) => item.kind !== "notification")
   };
 
   renderStudentDashboard(studentId);

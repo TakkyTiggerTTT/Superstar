@@ -185,6 +185,7 @@
     }
 
     function visibleAnnouncement(item) {
+      if (item?.kind === "notification") return false;
       const status = item?.status || "published";
       if (status === "draft") return false;
       const publishMs = ms(item.publishAt || item.createdAt);

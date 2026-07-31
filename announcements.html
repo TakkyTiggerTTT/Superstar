@@ -1482,6 +1482,7 @@
 
     
     function isVisibleAnnouncement(announcement) {
+      if (announcement.kind === "notification") return false;
       const status = announcement.status || "published";
       if (status === "draft") return false;
       const publishMs = timestampMillis(announcement.publishAt || announcement.createdAt);
@@ -1538,7 +1539,9 @@ function targetText(announcement) {
         students: sortByName(
           snapshotToArray(usersSnapshot).filter((item) => item.role === "student")
         ),
-        announcements: sortAnnouncements(snapshotToArray(announcementsSnapshot))
+        announcements: sortAnnouncements(
+          snapshotToArray(announcementsSnapshot).filter((item) => item.kind !== "notification")
+        )
       };
 
       renderAdmin();

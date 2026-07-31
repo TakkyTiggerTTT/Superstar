@@ -20,6 +20,7 @@ export function timestampMillis(value) {
 }
 
 function publishedAnnouncement(item) {
+  if (item.kind === "notification") return false;
   const status = item.status || "published";
   if (status === "draft") return false;
   const publishTime = timestampMillis(item.publishAt || item.createdAt);
@@ -44,18 +45,13 @@ function manualNotification(item) {
 
 export async function loadNotificationItems(db, profile) {
   if (!db || !profile?.id) return [];
-  const customPromise = getDocs(query(
-    collection(db, "notifications"),
-    where("recipientIds", "array-contains", profile.id)
-  )).catch(() => null);
   let items = [];
 
   if (isStaff(profile.role)) {
-    const [attemptsSnap, announcementsSnap, attendanceSnap, customSnap] = await Promise.all([
+    const [attemptsSnap, announcementsSnap, attendanceSnap] = await Promise.all([
       getDocs(collection(db, "quizAttempts")),
       getDocs(collection(db, "announcements")),
-      getDocs(collection(db, "attendance")),
-      customPromise
+      getDocs(collection(db, "attendance"))
     ]);
 
     snapshotToArray(attemptsSnap).forEach((attempt) => {
@@ -82,6 +78,12 @@ export async function loadNotificationItems(db, profile) {
     });
 
     snapshotToArray(announcementsSnap).forEach((announcement) => {
+      if (announcement.kind === "notification") {
+        if (Array.isArray(announcement.recipientIds) && announcement.recipientIds.includes(profile.id)) {
+          items.push(manualNotification(announcement));
+        }
+        return;
+      }
       if (announcement.status === "draft") {
         items.push({
           id: `announcement-draft:${announcement.id}`,
@@ -115,14 +117,12 @@ export async function loadNotificationItems(db, profile) {
         href: "./attendance.html"
       }));
 
-    if (customSnap) items.push(...snapshotToArray(customSnap).map(manualNotification));
   } else {
-    const [quizzesSnap, attemptsSnap, announcementsSnap, eventsSnap, customSnap] = await Promise.all([
+    const [quizzesSnap, attemptsSnap, announcementsSnap, eventsSnap] = await Promise.all([
       getDocs(query(collection(db, "quizzes"), where("recipientIds", "array-contains", profile.id))),
       getDocs(query(collection(db, "quizAttempts"), where("studentId", "==", profile.id))),
       getDocs(query(collection(db, "announcements"), where("recipientIds", "array-contains", profile.id))),
-      getDocs(query(collection(db, "events"), where("recipientIds", "array-contains", profile.id))),
-      customPromise
+      getDocs(query(collection(db, "events"), where("recipientIds", "array-contains", profile.id)))
     ]);
     const attempts = snapshotToArray(attemptsSnap);
     const activeAttempts = attempts.filter((attempt) => attempt.status !== "force_retake" && attempt.forcedRetake !== true);
@@ -164,14 +164,22 @@ export async function loadNotificationItems(db, profile) {
       }
     });
 
-    snapshotToArray(announcementsSnap).filter(publishedAnnouncement).forEach((announcement) => items.push({
-      id: `announcement:${announcement.id}:${timestampMillis(announcement.publishAt || announcement.createdAt)}`,
-      type: "Announcement",
-      title: announcement.title || "Announcement",
-      meta: "New school announcement",
-      time: announcement.publishAt || announcement.createdAt,
-      href: "./announcements.html"
-    }));
+    snapshotToArray(announcementsSnap).forEach((announcement) => {
+      if (announcement.kind === "notification") {
+        items.push(manualNotification(announcement));
+        return;
+      }
+      if (publishedAnnouncement(announcement)) {
+        items.push({
+          id: `announcement:${announcement.id}:${timestampMillis(announcement.publishAt || announcement.createdAt)}`,
+          type: "Announcement",
+          title: announcement.title || "Announcement",
+          meta: "New school announcement",
+          time: announcement.publishAt || announcement.createdAt,
+          href: "./announcements.html"
+        });
+      }
+    });
 
     snapshotToArray(eventsSnap).forEach((event) => items.push({
       id: `event:${event.id}`,
@@ -182,7 +190,6 @@ export async function loadNotificationItems(db, profile) {
       href: "./events.html"
     }));
 
-    if (customSnap) items.push(...snapshotToArray(customSnap).map(manualNotification));
   }
 
   return items.sort((a, b) => timestampMillis(b.time) - timestampMillis(a.time));
