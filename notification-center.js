@@ -108,14 +108,21 @@ export async function loadNotificationItems(db, profile) {
 
     snapshotToArray(attendanceSnap)
       .filter((record) => !record.classId || !record.subjectId || !record.categoryId)
-      .forEach((record) => items.push({
-        id: `attendance-action:${record.id}`,
-        type: "Action",
-        title: "Attendance record needs curriculum",
-        meta: `${record.studentName || "Student"} on ${record.date || "an old date"} needs a grade, subject, and subcategory`,
-        time: record.updatedAt,
-        href: "./attendance.html"
-      }));
+      .forEach((record) => {
+        const missing = [
+          !record.classId ? "grade" : "",
+          !record.subjectId ? "subject" : "",
+          !record.categoryId ? "subcategory" : ""
+        ].filter(Boolean);
+        items.push({
+          id: `attendance-action:${record.id}`,
+          type: "Action",
+          title: "Old attendance needs action",
+          meta: `${record.studentName || "Student"} on ${record.date || "an old date"} is missing ${missing.join(", ")}. Open Attendance and assign the required curriculum.`,
+          time: record.updatedAt,
+          href: "./attendance.html"
+        });
+      });
 
   } else {
     const [quizzesSnap, attemptsSnap, announcementsSnap, eventsSnap] = await Promise.all([
