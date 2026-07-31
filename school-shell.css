@@ -160,6 +160,29 @@
   transition: transform .18s ease, background .18s ease, border-color .18s ease;
 }
 
+.donut-notification-badge {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  min-width: 21px;
+  height: 21px;
+  margin-left: auto;
+  padding: 0 6px;
+  border: 2px solid #11182c;
+  border-radius: 999px;
+  color: #fff;
+  background: #e5484d;
+  font-size: .72rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.donut-shell-nav-item.active .donut-notification-badge,
+.app-shell .sidebar .nav-item.active .donut-notification-badge {
+  border-color: var(--donut-shell-accent);
+  color: #fff;
+}
+
 .donut-shell-footer button:hover {
   transform: translateY(-1px);
 }

@@ -1,6 +1,7 @@
 import { initializeApp, getApp, getApps } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+import { loadNotificationItems, unreadNotificationCount } from "./notification-center.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDHc7HwBlR6N_GBkpbmMudhN_RZ9P7yqFk",
@@ -39,6 +40,8 @@ let draftObserver = null;
 let draftRestoreTimer = null;
 let draftListenersReady = false;
 let restoringDraft = false;
+let notificationUnreadCount = 0;
+let notificationRefreshTimer = null;
 
 function sidebarCollapsed() {
   return localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === "1";
@@ -348,6 +351,44 @@ function navItems(role) {
     .join("");
 }
 
+function renderNotificationBadges() {
+  document.querySelectorAll('a[href$="notifications.html"]').forEach((link) => {
+    let badge = link.querySelector(".donut-notification-badge");
+    if (notificationUnreadCount <= 0) {
+      badge?.remove();
+      return;
+    }
+    if (!badge) {
+      badge = document.createElement("span");
+      badge.className = "donut-notification-badge";
+      link.appendChild(badge);
+    }
+    badge.setAttribute("aria-label", `${notificationUnreadCount} unread notifications`);
+    badge.textContent = notificationUnreadCount > 99 ? "99+" : String(notificationUnreadCount);
+  });
+}
+
+async function refreshNotificationBadge() {
+  if (!currentProfile?.id) {
+    notificationUnreadCount = 0;
+    renderNotificationBadges();
+    return;
+  }
+  try {
+    const items = await loadNotificationItems(db, currentProfile);
+    notificationUnreadCount = unreadNotificationCount(currentProfile.id, items);
+    renderNotificationBadges();
+  } catch (error) {
+    console.warn("Could not refresh notification badge:", error);
+  }
+}
+
+function startNotificationBadgeRefresh() {
+  clearInterval(notificationRefreshTimer);
+  refreshNotificationBadge();
+  notificationRefreshTimer = setInterval(refreshNotificationBadge, 60000);
+}
+
 const NAV_GROUPS = [
   ["Home", ["dashboard.html"]],
   ["Learning", ["grades.html", "announcements.html", "events.html", "calendar.html", "attendance.html", "quiz.html"]],
@@ -559,6 +600,7 @@ function updateShell(profile) {
       link.addEventListener("click", closeShell);
     });
     revealCurrentNavigation(nav);
+    renderNotificationBadges();
   }
 
   document.body.classList.add("donut-shell-active");
@@ -632,6 +674,7 @@ function injectShell(profile) {
   setupNavigationSearch(document.getElementById("donutShellNavSearch"), nav);
   nav?.querySelector(".active")?.setAttribute("aria-current", "page");
   revealCurrentNavigation(nav);
+  renderNotificationBadges();
 
   document.getElementById("donutShellMenuButton")?.addEventListener("click", openShell);
   document.getElementById("donutShellCollapseButton")?.addEventListener("click", toggleSidebarCollapsed);
@@ -698,6 +741,7 @@ function listenToProfile(user) {
       updateShell(currentProfile);
       enforceAccess();
       dispatchProfile();
+      startNotificationBadgeRefresh();
     },
     async (error) => {
       console.warn("Could not listen for shell profile:", error);
@@ -732,6 +776,9 @@ onAuthStateChanged(auth, (user) => {
     draftUserId = "";
     draftObserver?.disconnect();
     draftObserver = null;
+    clearInterval(notificationRefreshTimer);
+    notificationRefreshTimer = null;
+    notificationUnreadCount = 0;
   }
   listenToProfile(user);
 });
@@ -784,9 +831,13 @@ window.DonutDrafts = {
 window.addEventListener("pageshow", () => {
   updateShell(currentProfile);
   enforceAccess();
+  refreshNotificationBadge();
 });
 
 window.addEventListener("focus", () => {
   updateShell(currentProfile);
   enforceAccess();
+  refreshNotificationBadge();
 });
+
+window.addEventListener("superstar-notifications-changed", refreshNotificationBadge);

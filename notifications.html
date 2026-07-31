@@ -2,35 +2,106 @@
 <html lang="en">
 <head>
   <link rel="icon" type="image/png" href="./favicon.png">
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Superstar notifications"><title>Superstar Notifications</title><link rel="stylesheet" href="./school-shell.css">
-  <style>:root{--bg:#070a14;--panel:#11182c;--soft:rgba(255,255,255,.075);--border:rgba(255,255,255,.16);--text:#fff;--muted:#aeb9d2;--accent:#ffb74d;--accentText:#251500;--success:#79e8ad;--danger:#ff8e8e}*{box-sizing:border-box;margin:0;padding:0}body{min-height:100vh;color:var(--text);background:radial-gradient(circle at 65% -10%,#263b73,transparent 38rem),var(--bg);font-family:Inter,Arial,sans-serif}.hidden{display:none!important}.page{width:min(1050px,100%);margin:auto;padding:48px 24px 100px}.top{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;margin-bottom:24px}.top h1{font-size:clamp(2.4rem,7vw,4.5rem);line-height:.95;letter-spacing:-2px}.lead,.note,.meta{color:var(--muted);line-height:1.6}.panel{padding:24px;border:1px solid var(--border);border-radius:18px;background:rgba(17,24,44,.94);box-shadow:0 24px 70px rgba(0,0,0,.2);margin-bottom:18px}.button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 16px;border:0;border-radius:11px;font-weight:850;text-decoration:none;cursor:pointer}.accent{color:var(--accentText);background:var(--accent)}.secondary{color:#fff;border:1px solid var(--border);background:var(--soft)}.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.card{padding:16px;border:1px solid var(--border);border-radius:16px;background:rgba(255,255,255,.055)}.num{font-size:2rem;font-weight:950}.list{display:grid;gap:12px}.item{padding:16px;border:1px solid var(--border);border-radius:15px;background:rgba(255,255,255,.055)}.item h3{margin-bottom:4px}.pill{display:inline-flex;padding:5px 9px;border-radius:999px;color:var(--accent);background:rgba(255,183,77,.14);font-size:.85rem;font-weight:850}.empty{padding:28px;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:16px}@media(max-width:900px){.page{padding:78px 16px}.top{flex-direction:column}.cards{grid-template-columns:1fr}}
-
-/* Superstar star logo update */
-.logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-.logo::before {
-  content: "";
-  width: 38px;
-  height: 38px;
-  flex: 0 0 auto;
-  border-radius: 12px;
-  background: #061f5f url("./star-logo.png") center / cover no-repeat;
-  box-shadow: 0 12px 32px rgba(255, 210, 60, 0.20);
-}
-.brand-mark {
-  overflow: hidden !important;
-  color: transparent !important;
-  background: #061f5f url("./star-logo.png") center / cover no-repeat !important;
-  box-shadow: 0 12px 32px rgba(255, 210, 60, 0.22) !important;
-}
-
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Superstar notification center">
+  <title>Superstar Notifications</title>
+  <link rel="stylesheet" href="./school-shell.css">
+  <style>
+    :root{--bg:#070a14;--panel:#11182c;--soft:rgba(255,255,255,.075);--border:rgba(255,255,255,.16);--text:#fff;--muted:#aeb9d2;--accent:#ffb74d;--accentText:#251500;--success:#79e8ad;--danger:#ff8e8e;--blue:#91aaff}
+    *{box-sizing:border-box;margin:0;padding:0}body{min-height:100vh;color:var(--text);background:radial-gradient(circle at 65% -10%,#263b73,transparent 38rem),var(--bg);font-family:Inter,Arial,sans-serif}.hidden{display:none!important}.page{width:min(1120px,100%);margin:auto;padding:48px 24px 100px}.top,.section-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start}.top{margin-bottom:24px}.top h1{font-size:clamp(2.4rem,7vw,4.5rem);line-height:.95;letter-spacing:0}.lead,.note,.meta{color:var(--muted);line-height:1.6}.panel{padding:24px;border:1px solid var(--border);border-radius:8px;background:rgba(17,24,44,.94);box-shadow:0 24px 70px rgba(0,0,0,.2);margin-bottom:18px}.button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:11px 16px;border:0;border-radius:8px;font-weight:850;text-decoration:none;cursor:pointer}.accent{color:var(--accentText);background:var(--accent)}.secondary{color:#fff;border:1px solid var(--border);background:var(--soft)}.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.card{padding:16px;border:1px solid var(--border);border-radius:8px;background:rgba(255,255,255,.055)}.num{font-size:2rem;font-weight:950}.list{display:grid;gap:10px;margin-top:18px}.item{position:relative;display:block;width:100%;padding:16px 42px 16px 16px;border:1px solid var(--border);border-radius:8px;color:inherit;background:rgba(255,255,255,.055);text-align:left;text-decoration:none;cursor:pointer}.item:hover{border-color:rgba(255,183,77,.6);background:rgba(255,255,255,.085)}.item.unread{border-left:4px solid var(--danger);background:rgba(229,72,77,.07)}.item h3{margin:7px 0 4px}.unread-dot{position:absolute;right:16px;top:18px;width:10px;height:10px;border-radius:50%;background:var(--danger);box-shadow:0 0 0 4px rgba(229,72,77,.13)}.pill{display:inline-flex;padding:5px 9px;border-radius:999px;color:var(--accent);background:rgba(255,183,77,.14);font-size:.85rem;font-weight:850}.empty{padding:28px;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:8px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.field{display:grid;gap:7px}.field.full{grid-column:1/-1}.field label{font-weight:800}.field input,.field select,.field textarea{width:100%;padding:12px 13px;border:1px solid var(--border);border-radius:8px;outline:0;color:#fff;background:rgba(255,255,255,.065)}.field select option{color:#111}.field textarea{min-height:110px;resize:vertical}.message{min-height:24px;margin-top:12px;color:var(--danger);font-weight:800}.message.ok{color:var(--success)}@media(max-width:900px){.page{padding:78px 16px}.top,.section-head{flex-direction:column}.cards,.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.top-actions,.top-actions .button{width:100%}}
   </style>
 </head>
-<body><main class="page"><div class="top"><div><h1>Notifications</h1><p class="lead" id="lead">Loading notifications…</p></div><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="button secondary" href="./dashboard.html">🏫 Dashboard</a><button class="button secondary" id="refreshButton">↻ Refresh</button></div></div><section class="panel" id="loadingView"><h2>Loading…</h2><p class="note">Checking new Superstar updates.</p></section><section class="panel hidden" id="signedOutView"><h2>Sign in required</h2><p class="note">Please sign in first.</p><a class="button accent" href="./index.html">Go to Login</a></section><section class="hidden" id="appView"><div class="cards"><div class="card"><div class="meta">Total notices</div><div class="num" id="totalCount">0</div></div><div class="card"><div class="meta">Quizzes</div><div class="num" id="quizCount">0</div></div><div class="card"><div class="meta">Announcements</div><div class="num" id="announcementCount">0</div></div><div class="card"><div class="meta">Results / retakes</div><div class="num" id="resultCount">0</div></div></div><section class="panel"><h2>Notification bell</h2><p class="note">This is your notification center. It shows new quizzes, announcements, events, quiz grades, and forced retakes.</p><div class="list" id="notificationList"></div></section></section></main><script type="module" src="./school-shell.js"></script><script type="module">
-import{initializeApp,getApp,getApps}from"https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";import{getAuth,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";import{getFirestore,collection,doc,getDoc,getDocs,query,where}from"https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";const firebaseConfig={apiKey:"AIzaSyDHc7HwBlR6N_GBkpbmMudhN_RZ9P7yqFk",authDomain:"donut-grade-portal.firebaseapp.com",projectId:"donut-grade-portal",storageBucket:"donut-grade-portal.firebasestorage.app",messagingSenderId:"154823535840",appId:"1:154823535840:web:b25deb1c1f3cb9405cb485"};const app=getApps().length?getApp():initializeApp(firebaseConfig);const auth=getAuth(app);const db=getFirestore(app);const $=id=>document.getElementById(id);let profile=null;const isAdmin=r=>["owner","co-owner","admin"].includes(r);function show(v){["loadingView","signedOutView","appView"].forEach(id=>$(id).classList.toggle("hidden",id!==v));}function esc(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;");}function snap(s){return s.docs.map(d=>({id:d.id,...d.data()}));}function ms(t){return t?.toMillis?t.toMillis():t?.seconds?t.seconds*1000:0;}function nowOk(a){const status=a.status||"published";if(status==="draft")return false;const when=ms(a.publishAt||a.createdAt);return status==="published"||(status==="scheduled"&&(!when||when<=Date.now()));}function date(t){const m=ms(t);return m?new Date(m).toLocaleString():"No date";}async function load(){if(!profile)return;let items=[];if(isAdmin(profile.role)){const [attempts,anns]=await Promise.all([getDocs(collection(db,"quizAttempts")),getDocs(collection(db,"announcements"))]);snap(attempts).forEach(a=>{if(a.status==="submitted")items.push({type:"Quiz",title:`Grade needed: ${a.quizTitle||"Quiz"}`,meta:`${a.studentName||"Student"} submitted this quiz`,time:a.submittedAt});if(a.status==="force_retake")items.push({type:"Retake",title:`Forced retake: ${a.quizTitle||"Quiz"}`,meta:`${a.studentName||"Student"} must retake`,time:a.forcedAt});});snap(anns).forEach(a=>{if(a.status==="draft")items.push({type:"Draft",title:a.title||"Draft announcement",meta:"Saved draft",time:a.updatedAt||a.createdAt});if(a.status==="scheduled")items.push({type:"Scheduled",title:a.title||"Scheduled announcement",meta:`Posts ${date(a.publishAt)}`,time:a.publishAt});});$("lead").textContent="Staff notification center for grading, drafts, schedules, and retakes.";}else{const [quizzes,attempts,anns,events]=await Promise.all([getDocs(query(collection(db,"quizzes"),where("recipientIds","array-contains",profile.id))),getDocs(query(collection(db,"quizAttempts"),where("studentId","==",profile.id))),getDocs(query(collection(db,"announcements"),where("recipientIds","array-contains",profile.id))),getDocs(query(collection(db,"events"),where("recipientIds","array-contains",profile.id)))]);const active=snap(attempts).filter(a=>a.status!=="force_retake"&&a.forcedRetake!==true);snap(quizzes).forEach(q=>{const has=active.some(a=>a.quizId===q.id);if(q.allowRetakes!==false||!has)items.push({type:"Quiz",title:q.title||"Quiz available",meta:`${q.subjectName||"Subject"} · ${q.totalPoints||0} points`,time:q.createdAt});});snap(attempts).forEach(a=>{if(a.status==="graded")items.push({type:"Result",title:`Quiz graded: ${a.quizTitle||"Quiz"}`,meta:`Score ${Number(a.score||0).toFixed(1)} / ${Number(a.maxPoints||0).toFixed(1)}`,time:a.gradedAt});if(a.status==="force_retake"||a.forcedRetake===true)items.push({type:"Retake",title:`Retake required: ${a.quizTitle||"Quiz"}`,meta:"The quiz is available again as not completed.",time:a.forcedAt});});snap(anns).filter(nowOk).forEach(a=>items.push({type:"Announcement",title:a.title||"Announcement",meta:"New school announcement",time:a.publishAt||a.createdAt}));snap(events).forEach(e=>items.push({type:"Event",title:e.title||"Event",meta:e.location||"School event",time:e.startAt||e.createdAt}));$("lead").textContent="Your notification bell for quizzes, announcements, events, grades, and retakes.";}items.sort((a,b)=>ms(b.time)-ms(a.time));$("totalCount").textContent=items.length;$("quizCount").textContent=items.filter(i=>i.type==="Quiz").length;$("announcementCount").textContent=items.filter(i=>i.type==="Announcement").length;$("resultCount").textContent=items.filter(i=>["Result","Retake"].includes(i.type)).length;$("notificationList").innerHTML=items.length?items.map(i=>`<article class="item"><span class="pill">${esc(i.type)}</span><h3>${esc(i.title)}</h3><div class="meta">${esc(i.meta)} · ${esc(date(i.time))}</div></article>`).join(""):`<div class="empty">No notifications right now.</div>`;show("app");}
-function loadFailed(error){console.error(error);$("lead").textContent="Notifications could not be loaded.";$("notificationList").innerHTML=`<div class="empty">${String(error?.code||"").includes("permission")?"Firebase permissions blocked notifications.":"Could not load notifications. Check your connection and try Refresh."}</div>`;show("appView");}
-$("refreshButton").onclick=()=>{if(!profile){show("signedOutView");return;}load().then(()=>show("appView")).catch(loadFailed);};onAuthStateChanged(auth,async user=>{if(!user){profile=null;show("signedOutView");return;}show("loadingView");try{const p=await getDoc(doc(db,"users",user.uid));if(!p.exists()){show("signedOutView");return;}profile={id:user.uid,...p.data()};await load();show("appView");}catch(error){loadFailed(error);}});
-</script></body></html>
+<body>
+  <main class="page">
+    <div class="top">
+      <div><h1>Notifications</h1><p class="lead" id="lead">Loading your notification center...</p></div>
+      <div class="top-actions" style="display:flex;gap:10px;flex-wrap:wrap"><a class="button secondary" href="./dashboard.html">Dashboard</a><button class="button secondary" id="refreshButton" type="button">Refresh</button></div>
+    </div>
+
+    <section class="panel" id="loadingView"><h2>Loading...</h2><p class="note">Checking new Superstar updates.</p></section>
+    <section class="panel hidden" id="signedOutView"><h2>Sign in required</h2><p class="note">Please sign in first.</p><a class="button accent" href="./index.html">Go to Login</a></section>
+
+    <section class="hidden" id="appView">
+      <div class="cards">
+        <div class="card"><div class="meta">Unread</div><div class="num" id="unreadCount">0</div></div>
+        <div class="card"><div class="meta">All notifications</div><div class="num" id="totalCount">0</div></div>
+        <div class="card"><div class="meta">Actions needed</div><div class="num" id="actionCount">0</div></div>
+        <div class="card"><div class="meta">School notices</div><div class="num" id="noticeCount">0</div></div>
+      </div>
+
+      <section class="panel hidden" id="createPanel">
+        <h2>Create notification</h2>
+        <p class="note">Owners and co-owners can send a notification to everyone, staff, one grade, or one student.</p>
+        <form id="notificationForm" class="form-grid">
+          <div class="field"><label for="notificationTarget">Send to</label><select id="notificationTarget"><option value="everyone">Everyone</option><option value="staff">All staff</option><option value="class">One grade / class</option><option value="student">One student</option></select></div>
+          <div class="field hidden" id="classField"><label for="notificationClass">Grade / class</label><select id="notificationClass"></select></div>
+          <div class="field hidden" id="studentField"><label for="notificationStudent">Student</label><select id="notificationStudent"></select></div>
+          <div class="field full"><label for="notificationTitle">Title</label><input id="notificationTitle" maxlength="120" required></div>
+          <div class="field full"><label for="notificationMessage">Message</label><textarea id="notificationMessage" maxlength="2000" required></textarea></div>
+          <div class="field full"><button class="button accent" id="sendNotificationButton" type="submit">Send notification</button><div class="message" id="createMessage" aria-live="polite"></div></div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="section-head"><div><h2>Notification center</h2><p class="note">Unread items have a red marker. Open an item to mark it read.</p></div><button class="button secondary" id="markAllReadButton" type="button">Mark all read</button></div>
+        <div class="list" id="notificationList"></div>
+      </section>
+    </section>
+  </main>
+
+  <script type="module" src="./school-shell.js"></script>
+  <script type="module">
+    import { initializeApp, getApp, getApps } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
+    import { getFirestore, collection, doc, getDoc, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+    import { loadNotificationItems, readNotificationIds, markNotificationRead, markAllNotificationsRead, unreadNotificationCount, timestampMillis } from "./notification-center.js";
+
+    const firebaseConfig={apiKey:"AIzaSyDHc7HwBlR6N_GBkpbmMudhN_RZ9P7yqFk",authDomain:"donut-grade-portal.firebaseapp.com",projectId:"donut-grade-portal",storageBucket:"donut-grade-portal.firebasestorage.app",messagingSenderId:"154823535840",appId:"1:154823535840:web:b25deb1c1f3cb9405cb485"};
+    const app=getApps().length?getApp():initializeApp(firebaseConfig);const auth=getAuth(app);const db=getFirestore(app);
+    const $=(id)=>document.getElementById(id);let profile=null;let items=[];let users=[];let classes=[];
+    const management=(role)=>role==="owner"||role==="co-owner";
+    const esc=(value)=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;");
+    const show=(view)=>["loadingView","signedOutView","appView"].forEach((id)=>$(id).classList.toggle("hidden",id!==view));
+    const formatDate=(value)=>{const milliseconds=timestampMillis(value);return milliseconds?new Date(milliseconds).toLocaleString():"No date";};
+
+    function renderTargets(){
+      $("notificationClass").innerHTML=classes.map((item)=>`<option value="${esc(item.id)}">${esc(item.name||"Class")}</option>`).join("");
+      $("notificationStudent").innerHTML=users.filter((item)=>item.role==="student").map((item)=>`<option value="${esc(item.id)}">${esc(item.name||item.username||item.email||"Student")}</option>`).join("");
+    }
+
+    function updateTargetFields(){const mode=$("notificationTarget").value;$("classField").classList.toggle("hidden",mode!=="class");$("studentField").classList.toggle("hidden",mode!=="student");}
+
+    function render(){
+      const readIds=readNotificationIds(profile.id);const unread=unreadNotificationCount(profile.id,items);
+      $("unreadCount").textContent=String(unread);$("totalCount").textContent=String(items.length);$("actionCount").textContent=String(items.filter((item)=>item.type==="Action").length);$("noticeCount").textContent=String(items.filter((item)=>item.type==="Notice").length);
+      $("markAllReadButton").disabled=unread===0;
+      $("notificationList").innerHTML=items.length?items.map((item)=>{const isUnread=!readIds.has(item.id);return `<a class="item${isUnread?" unread":""}" href="${esc(item.href||"./notifications.html")}" data-notification-id="${esc(item.id)}"${item.custom?' data-stay="true"':""}>${isUnread?'<span class="unread-dot" aria-label="Unread"></span>':""}<span class="pill">${esc(item.type)}</span><h3>${esc(item.title)}</h3><div class="meta">${esc(item.meta)} - ${esc(formatDate(item.time))}</div></a>`;}).join(""):'<div class="empty">No notifications right now.</div>';
+      show("appView");
+    }
+
+    async function load(){items=await loadNotificationItems(db,profile);render();$("lead").textContent=management(profile.role)?"Create school notices and review updates that need action.":"Your quizzes, announcements, events, results, and school notices.";}
+    function failed(error){console.error(error);$("lead").textContent="Notifications could not be loaded.";$("notificationList").innerHTML=`<div class="empty">${String(error?.code||"").includes("permission")?"Firebase permissions blocked notifications.":"Could not load notifications. Check your connection and try Refresh."}</div>`;show("appView");}
+
+    $("notificationList").addEventListener("click",(event)=>{const link=event.target.closest("[data-notification-id]");if(!link)return;markNotificationRead(profile.id,link.dataset.notificationId);if(link.dataset.stay==="true"){event.preventDefault();render();}});
+    $("markAllReadButton").addEventListener("click",()=>{markAllNotificationsRead(profile.id,items);render();});
+    $("refreshButton").addEventListener("click",()=>profile&&load().catch(failed));
+    $("notificationTarget").addEventListener("change",updateTargetFields);
+
+    $("notificationForm").addEventListener("submit",async(event)=>{
+      event.preventDefault();if(!management(profile?.role))return;
+      const mode=$("notificationTarget").value;let recipients=[];
+      if(mode==="everyone")recipients=users;
+      if(mode==="staff")recipients=users.filter((item)=>["admin","co-owner","owner"].includes(item.role));
+      if(mode==="class")recipients=users.filter((item)=>item.role==="student"&&item.classId===$("notificationClass").value);
+      if(mode==="student")recipients=users.filter((item)=>item.id===$("notificationStudent").value);
+      const title=$("notificationTitle").value.trim();const message=$("notificationMessage").value.trim();
+      if(!title||!message||!recipients.length){$("createMessage").className="message";$("createMessage").textContent="Enter a title and message, then choose a target with at least one account.";return;}
+      $("sendNotificationButton").disabled=true;$("createMessage").textContent="Sending...";
+      try{await addDoc(collection(db,"notifications"),{title,message,targetMode:mode,recipientIds:[...new Set(recipients.map((item)=>item.id))],recipientNames:recipients.map((item)=>item.name||item.username||item.email||"User"),createdBy:auth.currentUser.uid,createdByName:profile.name||profile.username||"Owner",createdByRole:profile.role,createdAt:serverTimestamp()});$("notificationForm").reset();updateTargetFields();window.DonutDrafts?.clear($("notificationForm"));$("createMessage").className="message ok";$("createMessage").textContent=`Notification sent to ${recipients.length} account${recipients.length===1?"":"s"}.`;await load();window.dispatchEvent(new CustomEvent("superstar-notifications-changed"));}catch(error){console.error(error);$("createMessage").className="message";$("createMessage").textContent=error.message||"Could not send notification.";}finally{$("sendNotificationButton").disabled=false;}
+    });
+
+    onAuthStateChanged(auth,async(user)=>{if(!user){profile=null;show("signedOutView");return;}show("loadingView");try{const profileSnap=await getDoc(doc(db,"users",user.uid));if(!profileSnap.exists()){show("signedOutView");return;}profile={id:user.uid,...profileSnap.data()};if(management(profile.role)){const [usersSnap,classesSnap]=await Promise.all([getDocs(collection(db,"users")),getDocs(collection(db,"classes"))]);users=usersSnap.docs.map((item)=>({id:item.id,...item.data()}));classes=classesSnap.docs.map((item)=>({id:item.id,...item.data()})).sort((a,b)=>(a.name||"").localeCompare(b.name||""));$("createPanel").classList.remove("hidden");renderTargets();updateTargetFields();}await load();}catch(error){failed(error);}});
+  </script>
+</body>
+</html>
