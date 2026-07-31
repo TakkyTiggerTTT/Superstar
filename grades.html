@@ -1141,6 +1141,14 @@
                 </div>
 
                 <div class="field">
+                  <label for="categoryType">Grade item type</label>
+                  <select id="categoryType" required>
+                    <option value="regular">Regular grade subcategory</option>
+                    <option value="attendance">Attendance subcategory</option>
+                  </select>
+                </div>
+
+                <div class="field">
                   <label for="categoryName">Subcategory / grade item name</label>
                   <input id="categoryName" type="text" maxlength="100" placeholder="Group Work" required>
                 </div>
@@ -1175,6 +1183,7 @@
                 </div>
 
                 <button class="button admin-button full-button" type="submit">Add Grade Item</button>
+                <button class="button secondary-button full-button" id="syncAttendanceCategories" type="button">Create Missing Attendance Subcategories</button>
                 <div class="form-message" id="categoryFormMessage" aria-live="polite"></div>
               </form>
 
@@ -1564,6 +1573,7 @@ const elements = {
   studentList: document.getElementById("studentList"),
   categoryForm: document.getElementById("categoryForm"),
   categorySubject: document.getElementById("categorySubject"),
+  categoryType: document.getElementById("categoryType"),
   categoryName: document.getElementById("categoryName"),
   categoryMaxScore: document.getElementById("categoryMaxScore"),
   categoryVisibilityMode: document.getElementById("categoryVisibilityMode"),
@@ -1571,6 +1581,7 @@ const elements = {
   categoryClassList: document.getElementById("categoryClassList"),
   categoryStudentList: document.getElementById("categoryStudentList"),
   categoryFormMessage: document.getElementById("categoryFormMessage"),
+  syncAttendanceCategories: document.getElementById("syncAttendanceCategories"),
   categoryList: document.getElementById("categoryList"),
   recordForm: document.getElementById("recordForm"),
   recordStudent: document.getElementById("recordStudent"),
@@ -1617,8 +1628,36 @@ function emptyData() {
     subjects: [],
     categories: [],
     records: [],
-    announcements: []
+    announcements: [],
+    siteSettings: { attendanceDefaultWeightPercent: 15 }
   };
+}
+
+function isAttendanceCategory(category) {
+  return category?.isAttendanceCategory === true ||
+    String(category?.name || "").trim().toLowerCase() === "attendance";
+}
+
+function attendanceDefaultWeight() {
+  const value = Number(data.siteSettings?.attendanceDefaultWeightPercent ?? 15);
+  return Number.isFinite(value) ? Math.max(1, Math.min(100, value)) : 15;
+}
+
+function safeDocPart(value) {
+  return String(value || "").replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 120);
+}
+
+function updateCategoryType() {
+  const attendance = elements.categoryType.value === "attendance";
+  elements.categoryName.readOnly = attendance;
+  if (attendance) {
+    elements.categoryName.value = "Attendance";
+    elements.categoryMaxScore.value = String(attendanceDefaultWeight());
+    elements.categoryVisibilityMode.value = "inherit";
+  } else if (elements.categoryName.value === "Attendance") {
+    elements.categoryName.value = "";
+    elements.categoryMaxScore.value = "100";
+  }
 }
 
 function normalizeUsername(value) {
@@ -2434,14 +2473,15 @@ async function removeStudentFromAnnouncements(studentId) {
 }
 
 async function loadAdminData() {
-  const [classesSnap, usersSnap, subjectsSnap, categoriesSnap, gradesSnap, announcementsSnap] =
+  const [classesSnap, usersSnap, subjectsSnap, categoriesSnap, gradesSnap, announcementsSnap, siteSettingsSnap] =
     await Promise.all([
       getDocs(collection(db, "classes")),
       getDocs(collection(db, "users")),
       getDocs(collection(db, "subjects")),
       getDocs(collection(db, "categories")),
       getDocs(collection(db, "grades")),
-      getDocs(collection(db, "announcements"))
+      getDocs(collection(db, "announcements")),
+      getDoc(doc(db, "settings", "site")).catch(() => null)
     ]);
 
   data = {
@@ -2450,7 +2490,10 @@ async function loadAdminData() {
     subjects: sortByName(snapshotToArray(subjectsSnap)),
     categories: sortByName(snapshotToArray(categoriesSnap)),
     records: snapshotToArray(gradesSnap),
-    announcements: snapshotToArray(announcementsSnap).filter((item) => item.kind !== "notification")
+    announcements: snapshotToArray(announcementsSnap).filter((item) => item.kind !== "notification"),
+    siteSettings: siteSettingsSnap?.exists?.()
+      ? { attendanceDefaultWeightPercent: 15, ...siteSettingsSnap.data() }
+      : { attendanceDefaultWeightPercent: 15 }
   };
 
   renderAdmin();
@@ -2968,6 +3011,7 @@ function renderCategories() {
               → ${escapeHtml(item.name)}
             </strong>
             <small>
+              ${isAttendanceCategory(item) ? "Attendance subcategory · " : "Regular grade item · "}
               Maximum score: ${escapeHtml(item.maxScore)} ·
               ${escapeHtml(audienceDescription(item, "inherit"))}
             </small>
@@ -3375,13 +3419,62 @@ elements.studentForm.addEventListener("submit", async (event) => {
   }
 });
 
+elements.categoryType.addEventListener("change", updateCategoryType);
+
+elements.syncAttendanceCategories.addEventListener("click", async () => {
+  const missingSubjects = data.subjects.filter(
+    (subject) => !data.categories.some(
+      (category) => category.subjectId === subject.id && isAttendanceCategory(category)
+    )
+  );
+
+  elements.categoryFormMessage.className = "form-message";
+  if (!missingSubjects.length) {
+    elements.categoryFormMessage.className = "form-message success-text";
+    elements.categoryFormMessage.textContent = "Every subject already has an Attendance subcategory.";
+    return;
+  }
+
+  elements.syncAttendanceCategories.disabled = true;
+  elements.categoryFormMessage.textContent = "Creating Attendance subcategories...";
+  try {
+    const maxScore = attendanceDefaultWeight();
+    const batch = writeBatch(db);
+    missingSubjects.forEach((subject) => {
+      batch.set(doc(db, "categories", `attendance_${safeDocPart(subject.id)}`), {
+        subjectId: subject.id,
+        name: "Attendance",
+        maxScore,
+        visibilityMode: "inherit",
+        classIds: [],
+        studentIds: [],
+        isAttendanceCategory: true,
+        attendanceAutoCreated: true,
+        attendanceWeightPercent: maxScore,
+        createdAt: serverTimestamp(),
+        updatedBy: auth.currentUser.uid,
+        updatedByName: currentProfile?.name || currentProfile?.username || "Staff"
+      }, { merge: true });
+    });
+    await batch.commit();
+    elements.categoryFormMessage.className = "form-message success-text";
+    elements.categoryFormMessage.textContent = `Created ${missingSubjects.length} Attendance subcategor${missingSubjects.length === 1 ? "y" : "ies"}.`;
+    await loadAdminData();
+  } catch (error) {
+    elements.categoryFormMessage.textContent = errorMessage(error);
+  } finally {
+    elements.syncAttendanceCategories.disabled = false;
+  }
+});
+
 elements.categoryForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   elements.categoryFormMessage.className = "form-message";
   elements.categoryFormMessage.textContent = "";
 
   const subjectId = elements.categorySubject.value;
-  const name = elements.categoryName.value.trim();
+  const attendance = elements.categoryType.value === "attendance";
+  const name = attendance ? "Attendance" : elements.categoryName.value.trim();
   const maxScore = Number(elements.categoryMaxScore.value);
   const visibilityMode = elements.categoryVisibilityMode.value;
   const audience = getAudienceSelection(
@@ -3391,6 +3484,13 @@ elements.categoryForm.addEventListener("submit", async (event) => {
   );
 
   if (!subjectId || !name || !Number.isFinite(maxScore) || maxScore <= 0) return;
+
+  if (attendance && data.categories.some(
+    (category) => category.subjectId === subjectId && isAttendanceCategory(category)
+  )) {
+    elements.categoryFormMessage.textContent = "This subject already has an Attendance subcategory.";
+    return;
+  }
 
   if (
     visibilityMode === "selected" &&
@@ -3410,14 +3510,23 @@ elements.categoryForm.addEventListener("submit", async (event) => {
       visibilityMode,
       classIds: audience.classIds,
       studentIds: audience.studentIds,
+      ...(attendance ? {
+        isAttendanceCategory: true,
+        attendanceAutoCreated: false,
+        attendanceWeightPercent: maxScore
+      } : {}),
       createdAt: serverTimestamp()
     });
+    elements.categoryType.value = "regular";
     elements.categoryName.value = "";
     elements.categoryMaxScore.value = "100";
     elements.categoryVisibilityMode.value = "inherit";
+    updateCategoryType();
     window.DonutDrafts?.clear(elements.categoryForm);
     elements.categoryFormMessage.className = "form-message success-text";
-    elements.categoryFormMessage.textContent = "Grade item added.";
+    elements.categoryFormMessage.textContent = attendance
+      ? "Attendance subcategory added."
+      : "Grade item added.";
     await loadAdminData();
   } catch (error) {
     elements.categoryFormMessage.textContent = errorMessage(error);
