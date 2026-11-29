@@ -1487,7 +1487,6 @@
   <footer><span id="year"></span> Superstar</footer>
 
   <script type="module">
-import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
 import {
   getAuth,
   onAuthStateChanged,
@@ -1497,7 +1496,6 @@ import {
   signOut
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
 import {
-  getFirestore,
   collection,
   doc,
   getDoc,
@@ -1510,19 +1508,8 @@ import {
   serverTimestamp,
   writeBatch
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyDHc7HwBlR6N_GBkpbmMudhN_RZ9P7yqFk",
-  authDomain: "donut-grade-portal.firebaseapp.com",
-  projectId: "donut-grade-portal",
-  storageBucket: "donut-grade-portal.firebasestorage.app",
-  messagingSenderId: "154823535840",
-  appId: "1:154823535840:web:b25deb1c1f3cb9405cb485"
-};
-
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
+import { auth, db, createSecondaryApp, deleteApp } from "./firebase-init.js";
+import { scoreToGrade, normalizeIdArray, audienceMatchesStudent, timestampMillis } from "./school-utils.js";
 
 const STUDENT_EMAIL_DOMAIN = "donut-students.example.com";
 
@@ -1943,10 +1930,7 @@ async function deleteStudentAccount(studentId) {
   let authenticationDeleted = false;
 
   try {
-    deletionApp = initializeApp(
-      firebaseConfig,
-      `studentDeleter-${Date.now()}-${Math.random().toString(36).slice(2)}`
-    );
+    deletionApp = createSecondaryApp("studentDeleter");
     const deletionAuth = getAuth(deletionApp);
     const credential = await signInWithEmailAndPassword(
       deletionAuth,
@@ -2063,17 +2047,6 @@ function getCategory(categoryId) {
   return data.categories.find((item) => item.id === categoryId);
 }
 
-function scoreToGrade(percent) {
-  if (percent >= 80) return { letter: "A", points: 4.0 };
-  if (percent >= 75) return { letter: "B+", points: 3.5 };
-  if (percent >= 70) return { letter: "B", points: 3.0 };
-  if (percent >= 65) return { letter: "C+", points: 2.5 };
-  if (percent >= 60) return { letter: "C", points: 2.0 };
-  if (percent >= 55) return { letter: "D+", points: 1.5 };
-  if (percent >= 50) return { letter: "D", points: 1.0 };
-  return { letter: "F", points: 0.0 };
-}
-
 function calculateRecord(record) {
   const category = getCategory(record.categoryId);
   if (!category || record.status !== "done") return null;
@@ -2110,22 +2083,6 @@ function calculateStudentSubjectSummary(studentId, subjectId) {
   const percent = maximum > 0 ? (earned / maximum) * 100 : 0;
 
   return { percent, ...scoreToGrade(percent) };
-}
-
-function normalizeIdArray(value) {
-  return Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
-}
-
-function audienceMatchesStudent(item, student, defaultMode = "all") {
-  if (!item || !student) return false;
-
-  const mode = item.visibilityMode || defaultMode;
-  if (mode !== "selected") return true;
-
-  const classIds = normalizeIdArray(item.classIds);
-  const studentIds = normalizeIdArray(item.studentIds);
-
-  return classIds.includes(student.classId) || studentIds.includes(student.id);
 }
 
 function isSubjectVisibleToStudent(subject, student) {
@@ -2237,13 +2194,6 @@ function getAudienceSelection(mode, classContainer, studentContainer) {
     classIds: getCheckedValues(classContainer),
     studentIds: getCheckedValues(studentContainer)
   };
-}
-
-function timestampToMillis(value) {
-  if (!value) return 0;
-  if (typeof value.toMillis === "function") return value.toMillis();
-  if (typeof value.seconds === "number") return value.seconds * 1000;
-  return 0;
 }
 
 function formatAnnouncementDate(value) {
@@ -3367,10 +3317,7 @@ elements.studentForm.addEventListener("submit", async (event) => {
       });
     }
 
-    secondaryApp = initializeApp(
-      firebaseConfig,
-      `studentCreator-${Date.now()}-${crypto.randomUUID?.() || Math.random()}`
-    );
+    secondaryApp = createSecondaryApp("studentCreator");
     const secondaryAuth = getAuth(secondaryApp);
     credential = await createUserWithEmailAndPassword(
       secondaryAuth,

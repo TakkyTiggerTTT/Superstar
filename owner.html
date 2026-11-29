@@ -131,22 +131,9 @@
   </main>
 
   <script type="module">
-    import { initializeApp, getApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
     import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
-    import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, addDoc, onSnapshot, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyDHc7HwBlR6N_GBkpbmMudhN_RZ9P7yqFk",
-      authDomain: "donut-grade-portal.firebaseapp.com",
-      projectId: "donut-grade-portal",
-      storageBucket: "donut-grade-portal.firebasestorage.app",
-      messagingSenderId: "154823535840",
-      appId: "1:154823535840:web:b25deb1c1f3cb9405cb485"
-    };
-
-    const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
+    import { collection, doc, getDoc, getDocs, setDoc, updateDoc, addDoc, onSnapshot, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+    import { auth, db, createSecondaryApp, deleteApp } from "./firebase-init.js";
     let profile = null;
     let users = [];
     let settings = {
@@ -438,7 +425,7 @@
           throw new Error("Only the main owner can create another co-owner.");
         }
 
-        secondary = initializeApp(firebaseConfig, `owner-create-${Date.now()}`);
+        secondary = createSecondaryApp("owner-create");
         const secondaryAuth = getAuth(secondary);
         const email = $("staffEmail").value.trim();
         const credential = await createUserWithEmailAndPassword(secondaryAuth, email, $("staffPassword").value);

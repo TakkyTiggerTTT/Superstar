@@ -4,19 +4,14 @@ import {
   query,
   where
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+import { timestampMillis } from "./school-utils.js";
+
+export { timestampMillis };
 
 const READ_KEY_PREFIX = "superstar.notificationReads";
 
 function snapshotToArray(snapshot) {
   return snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
-}
-
-export function timestampMillis(value) {
-  if (!value) return 0;
-  if (typeof value.toMillis === "function") return value.toMillis();
-  if (typeof value.seconds === "number") return value.seconds * 1000;
-  if (typeof value === "number") return value;
-  return 0;
 }
 
 function publishedAnnouncement(item) {
@@ -215,7 +210,7 @@ export function readNotificationIds(userId) {
 function saveReadIds(userId, ids) {
   const values = [...ids].slice(-1000);
   localStorage.setItem(`${READ_KEY_PREFIX}.${userId}`, JSON.stringify(values));
-  window.dispatchEvent(new CustomEvent("superstar-notifications-changed"));
+  window.dispatchEvent(new CustomEvent("superstar-notifications-changed", { detail: { localOnly: true } }));
 }
 
 export function markNotificationRead(userId, notificationId) {

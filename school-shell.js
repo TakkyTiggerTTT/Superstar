@@ -1,20 +1,7 @@
-import { initializeApp, getApp, getApps } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
+import { doc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+import { auth, db } from "./firebase-init.js";
 import { loadNotificationItems, unreadNotificationCount } from "./notification-center.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyDHc7HwBlR6N_GBkpbmMudhN_RZ9P7yqFk",
-  authDomain: "donut-grade-portal.firebaseapp.com",
-  projectId: "donut-grade-portal",
-  storageBucket: "donut-grade-portal.firebasestorage.app",
-  messagingSenderId: "154823535840",
-  appId: "1:154823535840:web:b25deb1c1f3cb9405cb485"
-};
-
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
 
 const page = (location.pathname.split("/").pop() || "index.html").toLowerCase();
 const isOwnerPage = page === "owner.html";
@@ -42,6 +29,12 @@ let draftListenersReady = false;
 let restoringDraft = false;
 let notificationUnreadCount = 0;
 let notificationRefreshTimer = null;
+let cachedNotificationItems = null;
+let lastNotificationFetchAt = 0;
+let notificationRefreshPromise = null;
+
+const NOTIFICATION_POLL_MS = 180000;
+const NOTIFICATION_MIN_REFRESH_MS = 60000;
 
 function sidebarCollapsed() {
   return localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === "1";
@@ -368,25 +361,63 @@ function renderNotificationBadges() {
   });
 }
 
-async function refreshNotificationBadge() {
+async function refreshNotificationBadge(options = {}) {
   if (!currentProfile?.id) {
     notificationUnreadCount = 0;
+    cachedNotificationItems = null;
+    lastNotificationFetchAt = 0;
     renderNotificationBadges();
     return;
   }
-  try {
-    const items = await loadNotificationItems(db, currentProfile);
-    notificationUnreadCount = unreadNotificationCount(currentProfile.id, items);
+
+  if (Array.isArray(options.items)) {
+    cachedNotificationItems = options.items;
+    lastNotificationFetchAt = Date.now();
+    notificationUnreadCount = unreadNotificationCount(currentProfile.id, cachedNotificationItems);
     renderNotificationBadges();
-  } catch (error) {
-    console.warn("Could not refresh notification badge:", error);
+    return;
   }
+
+  if (options.localOnly && Array.isArray(cachedNotificationItems)) {
+    notificationUnreadCount = unreadNotificationCount(currentProfile.id, cachedNotificationItems);
+    renderNotificationBadges();
+    return;
+  }
+
+  const now = Date.now();
+  if (!options.force && Array.isArray(cachedNotificationItems) && (document.hidden || now - lastNotificationFetchAt < NOTIFICATION_MIN_REFRESH_MS)) {
+    notificationUnreadCount = unreadNotificationCount(currentProfile.id, cachedNotificationItems);
+    renderNotificationBadges();
+    return;
+  }
+
+  if (notificationRefreshPromise) return notificationRefreshPromise;
+
+  const userId = currentProfile.id;
+  notificationRefreshPromise = (async () => {
+    try {
+      const items = await loadNotificationItems(db, currentProfile);
+      if (currentProfile?.id !== userId) return;
+      cachedNotificationItems = items;
+      lastNotificationFetchAt = Date.now();
+      notificationUnreadCount = unreadNotificationCount(userId, items);
+      renderNotificationBadges();
+    } catch (error) {
+      console.warn("Could not refresh notification badge:", error);
+    } finally {
+      notificationRefreshPromise = null;
+    }
+  })();
+
+  return notificationRefreshPromise;
 }
 
 function startNotificationBadgeRefresh() {
   clearInterval(notificationRefreshTimer);
-  refreshNotificationBadge();
-  notificationRefreshTimer = setInterval(refreshNotificationBadge, 60000);
+  if (page !== "notifications.html") {
+    refreshNotificationBadge();
+  }
+  notificationRefreshTimer = setInterval(() => refreshNotificationBadge(), NOTIFICATION_POLL_MS);
 }
 
 const NAV_GROUPS = [
@@ -695,6 +726,9 @@ function injectShell(profile) {
 async function logoutEverywhere() {
   await signOut(auth).catch(() => {});
   currentProfile = null;
+  cachedNotificationItems = null;
+  lastNotificationFetchAt = 0;
+  notificationUnreadCount = 0;
   removeShell();
   dispatchProfile();
 
@@ -778,6 +812,8 @@ onAuthStateChanged(auth, (user) => {
     draftObserver = null;
     clearInterval(notificationRefreshTimer);
     notificationRefreshTimer = null;
+    cachedNotificationItems = null;
+    lastNotificationFetchAt = 0;
     notificationUnreadCount = 0;
   }
   listenToProfile(user);
@@ -840,4 +876,6 @@ window.addEventListener("focus", () => {
   refreshNotificationBadge();
 });
 
-window.addEventListener("superstar-notifications-changed", refreshNotificationBadge);
+window.addEventListener("superstar-notifications-changed", (event) => {
+  refreshNotificationBadge(event?.detail || {});
+});

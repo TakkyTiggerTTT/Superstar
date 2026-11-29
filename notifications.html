@@ -52,13 +52,10 @@
 
   <script type="module" src="./school-shell.js"></script>
   <script type="module">
-    import { initializeApp, getApp, getApps } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
-    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
-    import { getFirestore, collection, doc, getDoc, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
+    import { collection, doc, getDoc, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+    import { auth, db } from "./firebase-init.js";
     import { loadNotificationItems, readNotificationIds, markNotificationRead, markAllNotificationsRead, unreadNotificationCount, timestampMillis } from "./notification-center.js";
-
-    const firebaseConfig={apiKey:"AIzaSyDHc7HwBlR6N_GBkpbmMudhN_RZ9P7yqFk",authDomain:"donut-grade-portal.firebaseapp.com",projectId:"donut-grade-portal",storageBucket:"donut-grade-portal.firebasestorage.app",messagingSenderId:"154823535840",appId:"1:154823535840:web:b25deb1c1f3cb9405cb485"};
-    const app=getApps().length?getApp():initializeApp(firebaseConfig);const auth=getAuth(app);const db=getFirestore(app);
     const $=(id)=>document.getElementById(id);let profile=null;let items=[];let users=[];let classes=[];
     const management=(role)=>role==="owner"||role==="co-owner";
     const esc=(value)=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;");
@@ -80,7 +77,7 @@
       show("appView");
     }
 
-    async function load(){items=await loadNotificationItems(db,profile);render();$("lead").textContent=management(profile.role)?"Create school notices and review updates that need action.":"Your quizzes, announcements, events, results, and school notices.";}
+    async function load(){items=await loadNotificationItems(db,profile);render();window.dispatchEvent(new CustomEvent("superstar-notifications-changed",{detail:{items}}));$("lead").textContent=management(profile.role)?"Create school notices and review updates that need action.":"Your quizzes, announcements, events, results, and school notices.";}
     function failed(error){console.error(error);$("lead").textContent="Notifications could not be loaded.";$("notificationList").innerHTML=`<div class="empty">${String(error?.code||"").includes("permission")?"Firebase permissions blocked notifications.":"Could not load notifications. Check your connection and try Refresh."}</div>`;show("appView");}
 
     $("notificationList").addEventListener("click",(event)=>{const link=event.target.closest("[data-notification-id]");if(!link)return;markNotificationRead(profile.id,link.dataset.notificationId);if(link.dataset.stay==="true"){event.preventDefault();render();}});
@@ -98,7 +95,7 @@
       const title=$("notificationTitle").value.trim();const message=$("notificationMessage").value.trim();
       if(!title||!message||!recipients.length){$("createMessage").className="message";$("createMessage").textContent="Enter a title and message, then choose a target with at least one account.";return;}
       $("sendNotificationButton").disabled=true;$("createMessage").textContent="Sending...";
-      try{await addDoc(collection(db,"announcements"),{kind:"notification",status:"notification",title,message,targetMode:mode,recipientIds:[...new Set(recipients.map((item)=>item.id))],recipientNames:recipients.map((item)=>item.name||item.username||item.email||"User"),createdBy:auth.currentUser.uid,createdByName:profile.name||profile.username||"Owner",createdByRole:profile.role,createdAt:serverTimestamp()});$("notificationForm").reset();updateTargetFields();window.DonutDrafts?.clear($("notificationForm"));$("createMessage").className="message ok";$("createMessage").textContent=`Notification sent to ${recipients.length} account${recipients.length===1?"":"s"}.`;await load();window.dispatchEvent(new CustomEvent("superstar-notifications-changed"));}catch(error){console.error(error);$("createMessage").className="message";$("createMessage").textContent=error.message||"Could not send notification.";}finally{$("sendNotificationButton").disabled=false;}
+      try{await addDoc(collection(db,"announcements"),{kind:"notification",status:"notification",title,message,targetMode:mode,recipientIds:[...new Set(recipients.map((item)=>item.id))],recipientNames:recipients.map((item)=>item.name||item.username||item.email||"User"),createdBy:auth.currentUser.uid,createdByName:profile.name||profile.username||"Owner",createdByRole:profile.role,createdAt:serverTimestamp()});$("notificationForm").reset();updateTargetFields();window.DonutDrafts?.clear($("notificationForm"));$("createMessage").className="message ok";$("createMessage").textContent=`Notification sent to ${recipients.length} account${recipients.length===1?"":"s"}.`;await load();}catch(error){console.error(error);$("createMessage").className="message";$("createMessage").textContent=error.message||"Could not send notification.";}finally{$("sendNotificationButton").disabled=false;}
     });
 
     onAuthStateChanged(auth,async(user)=>{if(!user){profile=null;show("signedOutView");return;}show("loadingView");try{const profileSnap=await getDoc(doc(db,"users",user.uid));if(!profileSnap.exists()){show("signedOutView");return;}profile={id:user.uid,...profileSnap.data()};if(management(profile.role)){const [usersSnap,classesSnap]=await Promise.all([getDocs(collection(db,"users")),getDocs(collection(db,"classes"))]);users=usersSnap.docs.map((item)=>({id:item.id,...item.data()}));classes=classesSnap.docs.map((item)=>({id:item.id,...item.data()})).sort((a,b)=>(a.name||"").localeCompare(b.name||""));$("createPanel").classList.remove("hidden");renderTargets();updateTargetFields();}await load();}catch(error){failed(error);}});

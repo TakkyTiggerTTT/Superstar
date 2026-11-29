@@ -44,17 +44,15 @@
     </div>
   </main>
 <script type="module">
-import { initializeApp, getApp, getApps } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
-import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
-import { getFirestore, collection, getDocs, getDoc, doc, writeBatch, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
-const firebaseConfig={apiKey:"AIzaSyDHc7HwBlR6N_GBkpbmMudhN_RZ9P7yqFk",authDomain:"donut-grade-portal.firebaseapp.com",projectId:"donut-grade-portal",storageBucket:"donut-grade-portal.firebasestorage.app",messagingSenderId:"154823535840",appId:"1:154823535840:web:b25deb1c1f3cb9405cb485"};
-const app=getApps().length?getApp():initializeApp(firebaseConfig); const auth=getAuth(app); const db=getFirestore(app);
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
+import { collection, getDocs, getDoc, doc, writeBatch, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+import { auth, db } from "./firebase-init.js";
+import { escapeHtml, ictToday, isAttendanceCategory, normalizeIdArray } from "./school-utils.js";
 const $=id=>document.getElementById(id); let me=null; let data={classes:[],students:[],subjects:[],categories:[],attendance:[],settings:[],siteSettings:{attendanceDefaultWeightPercent:15}};
 function show(){ $('loading').classList.add('hidden'); $('app').classList.remove('hidden'); }
 function staff(role){return ['admin','co-owner','owner'].includes(String(role||'').toLowerCase())}
-function esc(v){return String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#039;')}
+const esc=escapeHtml;
 function snap(s){return s.docs.map(d=>({id:d.id,...d.data()}))}
-function ictToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
 function fmtDate(key){ if(!key) return ''; const [y,m,d]=key.split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});}
 function className(id){return data.classes.find(c=>c.id===id)?.name||'No class'}
 function subjectName(id){return data.subjects.find(s=>s.id===id)?.name||'Subject'}
@@ -63,19 +61,18 @@ function categoryName(id){const c=category(id); return c?`${subjectName(c.subjec
 function nameOf(s){return s?.name||s?.username||'Student'}
 function settingId(classId,categoryId){return `${classId}_${categoryId}`.replaceAll('/','_')}
 function currentSetting(){return data.settings.find(s=>s.id===settingId($('classSelect').value,$('categorySelect').value))}
-function isAttendanceCategory(cat){return cat?.isAttendanceCategory===true||String(cat?.name||'').trim().toLowerCase()==='attendance'}
 function defaultAttendanceWeight(){const n=Number(data.siteSettings?.attendanceDefaultWeightPercent??15);return Number.isFinite(n)?Math.max(0,Math.min(100,n)):15}
 function categoryAttendanceWeight(cat){const n=Number(cat?.attendanceWeightPercent??cat?.maxScore??defaultAttendanceWeight());return Number.isFinite(n)?Math.max(0,Math.min(100,n)):15}
 function weight(){const cat=category($('categorySelect').value); if(isAttendanceCategory(cat)) return categoryAttendanceWeight(cat); const n=Number($('weightInput').value); return Number.isFinite(n)?Math.max(0,Math.min(100,n)):0}
 function scoreValue(status){ if(status==='Present') return 1; if(status==='Late') return .5; if(status==='Excused') return 1; return 0; }
-function normalizeIds(v){return Array.isArray(v)?v.filter(x=>typeof x==='string'):[]}
+const normalizeIds=normalizeIdArray;
 function subjectForClass(subj,cid){const mode=subj?.visibilityMode||'all';return mode!=='selected'||normalizeIds(subj.classIds).includes(cid)||normalizeIds(subj.studentIds).some(id=>data.students.find(student=>student.id===id)?.classId===cid)}
 function categoryForClass(cat,cid){const subj=data.subjects.find(s=>s.id===cat.subjectId); if(!subj||!subjectForClass(subj,cid))return false; const mode=cat.visibilityMode||'inherit'; return mode!=='selected'||normalizeIds(cat.classIds).includes(cid)||normalizeIds(cat.studentIds).some(id=>data.students.find(student=>student.id===id)?.classId===cid)}
 function sessionValue(record){return String(record?.sessionId||'1')}
 function sessionLabel(value){return `Session ${String(value||'1')==='2'?'2':'1'}`}
 function recordFor(date,studentId,categoryId,sessionId='1'){return data.attendance.find(a=>a.date===date&&a.studentId===studentId&&a.categoryId===categoryId&&sessionValue(a)===String(sessionId))}
 function attendanceDocId(date,classId,categoryId,studentId,sessionId){return `${date}_${classId}_${categoryId}_${studentId}_session${sessionId}`.replaceAll('/','_')}
-function fail(error){console.error(error);const code=error?.code||'error';const msg=error?.message||String(error||'Unknown error');$('loading').innerHTML=`<div class="panel"><h2>Could not load attendance</h2><p class="muted">Most likely Firebase rules are not updated yet. Copy FIRESTORE-RULES.txt into Firebase Rules and press Publish.</p><p class="message">${esc(code)} · ${esc(msg)}</p><p style="margin-top:14px"><a class="button secondary" href="./dashboard.html">🏫 Dashboard</a> <button class="button secondary" onclick="location.reload()">↻ Retry</button></p></div>`;}
+function fail(error){console.error(error);const code=error?.code||'error';const msg=error?.message||String(error||'Unknown error');$('loading').innerHTML=`<div class="panel"><h2>Could not load attendance</h2><p class="muted">Check your Firestore security rules in Firebase Console and try refreshing.</p><p class="message">${esc(code)} · ${esc(msg)}</p><p style="margin-top:14px"><a class="button secondary" href="./dashboard.html">🏫 Dashboard</a> <button class="button secondary" onclick="location.reload()">↻ Retry</button></p></div>`;}
 function safeDocPart(value){return String(value||'').replace(/[^A-Za-z0-9_-]/g,'_').slice(0,120)}
 async function ensureAttendanceCategories(){if(!staff(me.role))return; const wt=defaultAttendanceWeight(); const batch=writeBatch(db); let changed=0; data.subjects.forEach(subj=>{const existing=data.categories.find(c=>c.subjectId===subj.id&&isAttendanceCategory(c)); const id=existing?.id||`attendance_${safeDocPart(subj.id)}`; const needs=!existing||Number(existing.maxScore)!==wt||existing.isAttendanceCategory!==true||Number(existing.attendanceWeightPercent)!==wt; if(needs){batch.set(doc(db,'categories',id),{subjectId:subj.id,name:'Attendance',maxScore:wt,visibilityMode:'inherit',classIds:[],studentIds:[],isAttendanceCategory:true,attendanceAutoCreated:true,attendanceWeightPercent:wt,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid,updatedByName:me.name||me.username||'Staff'},{merge:true}); changed++;}}); if(changed){await batch.commit(); const categories=await getDocs(collection(db,'categories')); data.categories=snap(categories).sort((a,b)=>categoryName(a.id).localeCompare(categoryName(b.id)));}}
 async function loadData(){
@@ -117,7 +114,7 @@ async function repairLegacyAttendance(recordId){
     const records=data.attendance.map(record=>record.id===existingId?updated:record).filter(record=>record.studentId===existing.studentId&&record.classId===cid&&record.categoryId===catId);
     const average=records.length?records.reduce((sum,record)=>sum+scoreValue(record.status),0)/records.length:0;const max=categoryAttendanceWeight(cat);
     batch.set(doc(db,'grades',`${existing.studentId}_${catId}`),{studentId:existing.studentId,categoryId:catId,status:'done',score:Number((average*max).toFixed(2)),source:'attendance',attendanceClassId:cid,attendanceWeightPercent:max,attendanceAveragePercent:Number((average*100).toFixed(1)),updatedAt:serverTimestamp()},{merge:true});
-    await batch.commit();$('adminMessage').className='message ok';$('adminMessage').textContent='Old attendance updated and its grade recalculated.';await loadData();window.dispatchEvent(new CustomEvent('superstar-notifications-changed'));
+    await batch.commit();$('adminMessage').className='message ok';$('adminMessage').textContent='Old attendance updated and its grade recalculated.';await loadData();window.dispatchEvent(new CustomEvent('superstar-notifications-changed',{detail:{force:true}}));
   }catch(error){console.error(error);$('adminMessage').className='message';$('adminMessage').textContent=error.message||'Could not update the old attendance record.';}
 }
 

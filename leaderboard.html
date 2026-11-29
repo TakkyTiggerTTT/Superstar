@@ -310,10 +310,8 @@
   <script type="module" src="./school-shell.js"></script>
   <script type="module">
     // ACTUAL LEADERBOARD BLANK FIX V2
-    import { initializeApp, getApp, getApps } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
-    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
     import {
-      getFirestore,
       collection,
       doc,
       getDoc,
@@ -321,19 +319,7 @@
       query,
       where
     } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyDHc7HwBlR6N_GBkpbmMudhN_RZ9P7yqFk",
-      authDomain: "donut-grade-portal.firebaseapp.com",
-      projectId: "donut-grade-portal",
-      storageBucket: "donut-grade-portal.firebasestorage.app",
-      messagingSenderId: "154823535840",
-      appId: "1:154823535840:web:b25deb1c1f3cb9405cb485"
-    };
-
-    const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
+    import { auth, db } from "./firebase-init.js";
 
     const $ = (id) => document.getElementById(id);
     let currentProfile = null;
