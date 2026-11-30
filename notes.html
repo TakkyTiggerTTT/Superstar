@@ -405,6 +405,44 @@
       cursor: crosshair;
     }
 
+    /* Preview section */
+    .preview-section {
+      display: grid;
+      gap: 14px;
+    }
+    .preview-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .preview-title {
+      font-size: 1.55rem;
+      font-weight: 850;
+      line-height: 1.25;
+    }
+    .preview-body {
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(255,255,255,.04);
+      color: var(--text);
+      line-height: 1.65;
+      word-break: break-word;
+    }
+    .preview-body ul, .preview-body ol { padding-left: 22px; }
+    .preview-body a {
+      color: var(--blue);
+      text-decoration: underline;
+      word-break: break-word;
+    }
+    .preview-body a:hover { color: var(--accent); }
+    .preview-drawing {
+      width: 100%;
+      display: block;
+    }
+
     .loading-screen {
       display: grid;
       min-height: 100vh;
@@ -486,6 +524,7 @@
             <button class="color-dot" type="button" data-color="rose" style="background:#ff7b89;" title="Rose"></button>
           </div>
           <div class="editor-actions">
+            <button class="button secondary-button" id="previewNoteBtn" type="button">👁 Preview</button>
             <button class="button secondary-button" id="pinNoteBtn" type="button">📌 Pin</button>
             <button class="button accent-button" id="saveNoteBtn" type="button">Save</button>
             <button class="button danger-button hidden" id="deleteNoteBtn" type="button">Delete</button>
@@ -551,6 +590,17 @@
             <canvas id="drawCanvas" width="1200" height="720"></canvas>
           </div>
         </div>
+
+        <div class="preview-section hidden" id="previewSection">
+          <div class="preview-title-row">
+            <h2 class="preview-title" id="previewTitle"></h2>
+            <span class="hidden" id="previewPinBadge" title="Pinned">📌 Pinned</span>
+          </div>
+          <div class="preview-body" id="previewBody"></div>
+          <div class="canvas-wrap hidden" id="previewCanvasWrap" data-paper="dark">
+            <img class="preview-drawing" id="previewDrawingImg" alt="Note drawing">
+          </div>
+        </div>
       </section>
     </div>
   </main>
@@ -611,6 +661,8 @@
     let isPinned = false;
     let currentImages = [];
     let isDirty = false;
+    let isPreview = false;
+    let currentMode = "both";
 
     // Drawing state
     let tool = "pen";
@@ -834,6 +886,7 @@
         ctx.drawImage(img, 0, 0, els.drawCanvas.width, els.drawCanvas.height);
         hasInk = true;
         resetCanvasHistory();
+        if (isPreview) renderPreview();
       };
       img.src = dataUrl;
     }
@@ -853,11 +906,120 @@
     }
 
     function setMode(mode) {
+      currentMode = mode;
       els.modeBoth.classList.toggle("active", mode === "both");
       els.modeWrite.classList.toggle("active", mode === "write");
       els.modeDraw.classList.toggle("active", mode === "draw");
-      els.writeSection.classList.toggle("hidden", mode === "draw");
-      els.drawSection.classList.toggle("hidden", mode === "write");
+      if (!isPreview) {
+        els.writeSection.classList.toggle("hidden", mode === "draw");
+        els.drawSection.classList.toggle("hidden", mode === "write");
+      }
+    }
+
+    function linkifyHtml(sanitizedHtml) {
+      const template = document.createElement("template");
+      template.innerHTML = sanitizedHtml || "";
+      const urlRegex = /(https?:\/\/[^\s<]+|www\.[^\s<]+)/gi;
+      const walk = (node) => {
+        [...node.childNodes].forEach((child) => {
+          if (child.nodeType === Node.TEXT_NODE) {
+            const text = child.nodeValue || "";
+            if (!urlRegex.test(text)) return;
+            urlRegex.lastIndex = 0;
+            const frag = document.createDocumentFragment();
+            let lastIdx = 0;
+            let match;
+            while ((match = urlRegex.exec(text)) !== null) {
+              if (match.index > lastIdx) {
+                frag.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+              }
+              let raw = match[0];
+              let trailing = "";
+              while (/[.,!?)]$/.test(raw)) {
+                trailing = raw.slice(-1) + trailing;
+                raw = raw.slice(0, -1);
+              }
+              const a = document.createElement("a");
+              a.href = raw.startsWith("www.") ? `https://${raw}` : raw;
+              a.target = "_blank";
+              a.rel = "noopener noreferrer";
+              a.textContent = raw;
+              frag.appendChild(a);
+              if (trailing) frag.appendChild(document.createTextNode(trailing));
+              lastIdx = match.index + match[0].length;
+            }
+            if (lastIdx < text.length) {
+              frag.appendChild(document.createTextNode(text.slice(lastIdx)));
+            }
+            child.replaceWith(frag);
+          } else if (child.nodeType === Node.ELEMENT_NODE && child.tagName !== "A") {
+            walk(child);
+          }
+        });
+      };
+      walk(template.content);
+      return template.innerHTML;
+    }
+
+    function renderPreview() {
+      const previewTitle = document.getElementById("previewTitle");
+      const previewPinBadge = document.getElementById("previewPinBadge");
+      const previewBody = document.getElementById("previewBody");
+      const previewCanvasWrap = document.getElementById("previewCanvasWrap");
+      const previewDrawingImg = document.getElementById("previewDrawingImg");
+
+      previewTitle.textContent = els.noteTitle.value.trim() || "Untitled note";
+      previewPinBadge.classList.toggle("hidden", !isPinned);
+
+      const cleanHtml = sanitizeRichHtml(els.noteBody.innerHTML);
+      const hasText = Boolean(plainTextFromHtml(cleanHtml));
+
+      if (hasText) {
+        previewBody.innerHTML = linkifyHtml(cleanHtml);
+        previewBody.classList.remove("hidden");
+      } else if (!hasInk) {
+        previewBody.innerHTML = `<span style="color:var(--muted);">Nothing written or drawn in this note yet.</span>`;
+        previewBody.classList.remove("hidden");
+      } else {
+        previewBody.innerHTML = "";
+        previewBody.classList.add("hidden");
+      }
+
+      if (hasInk) {
+        previewCanvasWrap.dataset.paper = els.paperSelect.value || "dark";
+        previewDrawingImg.src = els.drawCanvas.toDataURL("image/png");
+        previewCanvasWrap.classList.remove("hidden");
+      } else {
+        previewDrawingImg.removeAttribute("src");
+        previewCanvasWrap.classList.add("hidden");
+      }
+    }
+
+    function setPreview(enabled) {
+      isPreview = Boolean(enabled);
+      const previewBtn = document.getElementById("previewNoteBtn");
+      const previewSection = document.getElementById("previewSection");
+      const colorDots = document.querySelector(".color-dots");
+      const modeTabs = document.querySelector(".mode-tabs");
+
+      if (previewBtn) {
+        previewBtn.textContent = isPreview ? "✏️ Edit" : "👁 Preview";
+        previewBtn.classList.toggle("accent-button", isPreview);
+        previewBtn.classList.toggle("secondary-button", !isPreview);
+      }
+
+      els.noteTitle.classList.toggle("hidden", isPreview);
+      if (colorDots) colorDots.classList.toggle("hidden", isPreview);
+      if (modeTabs) modeTabs.classList.toggle("hidden", isPreview);
+      if (previewSection) previewSection.classList.toggle("hidden", !isPreview);
+
+      if (isPreview) {
+        els.writeSection.classList.add("hidden");
+        els.drawSection.classList.add("hidden");
+        renderPreview();
+      } else {
+        setMode(currentMode);
+      }
     }
 
     function setPaper(paper) {
@@ -884,6 +1046,7 @@
       els.deleteNoteBtn.classList.add("hidden");
       isDirty = false;
       setStatus("New note");
+      setPreview(false);
       renderNotesList();
       els.noteTitle.focus();
     }
@@ -909,6 +1072,7 @@
       els.deleteNoteBtn.classList.remove("hidden");
       isDirty = false;
       setStatus(`Opened · ${formatShortDate(note.updatedAt || note.createdAt)}`);
+      if (isPreview) renderPreview();
       renderNotesList();
     }
 
@@ -1156,6 +1320,7 @@
     els.drawCanvas.addEventListener("pointercancel", endStroke);
 
     // Controls wiring
+    document.getElementById("previewNoteBtn")?.addEventListener("click", () => setPreview(!isPreview));
     els.newNoteBtn.addEventListener("click", startNewNote);
     els.saveNoteBtn.addEventListener("click", saveNote);
     els.deleteNoteBtn.addEventListener("click", deleteActiveNote);
