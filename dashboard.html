@@ -1316,18 +1316,131 @@
       };
     }
 
-    function renderProfile() {
-      const name = currentProfile.name || currentProfile.username || "User";
-      const role = currentProfile.role === "owner" ? "Owner" : currentProfile.role === "co-owner" ? "Co-owner" : currentProfile.role === "admin" ? "Administrator" : "Student";
+    function readCachedDashboardProfile() {
+      try {
+        const raw = JSON.parse(localStorage.getItem("superstar.shellProfile") || "null");
+        if (!raw || typeof raw !== "object") return null;
+        const id = typeof raw.id === "string" ? raw.id.trim() : "";
+        const role = typeof raw.role === "string" ? raw.role.trim().toLowerCase() : "";
+        if (!id || !["student", "admin", "co-owner", "owner"].includes(role)) return null;
+        return {
+          id,
+          name: typeof raw.name === "string" ? raw.name : "",
+          username: typeof raw.username === "string" ? raw.username : "",
+          role
+        };
+      } catch {
+        return null;
+      }
+    }
+
+    function clearCachedDashboardShell() {
+      try {
+        localStorage.removeItem("superstar.shellProfile");
+        localStorage.removeItem("superstar.shellUnreadCount");
+      } catch {}
+    }
+
+    function renderProfile(profile = currentProfile) {
+      if (!profile) return;
+      const name = profile.name || profile.username || "User";
+      const role = profile.role === "owner" ? "Owner" : profile.role === "co-owner" ? "Co-owner" : profile.role === "admin" ? "Administrator" : "Student";
       const initial = name.trim().charAt(0).toUpperCase() || "S";
 
       elements.profileAvatar.textContent = initial;
       elements.profileName.textContent = name;
       elements.profileRole.textContent = role;
       elements.welcomeTitle.textContent = `Welcome back, ${name}`;
-      elements.welcomeSubtitle.textContent = ["admin", "co-owner", "owner"].includes(currentProfile.role)
+      elements.welcomeSubtitle.textContent = ["admin", "co-owner", "owner"].includes(profile.role)
         ? "Here is the latest overview of your Superstar school system."
         : "Here is your latest school overview, grades, and announcements.";
+    }
+
+    function renderQuickGrid(role) {
+      const staff = ["admin", "co-owner", "owner"].includes(role);
+      const management = ["owner", "co-owner"].includes(role);
+      if (staff) {
+        return [
+          quickCard("./grades.html", "📊", "Grades & setup", "Manage classes, students, subjects, subcategories, and grades."),
+          quickCard("./announcements.html", "📢", "Announcements", "Send rich announcements to grades or selected students."),
+          quickCard("./events.html", "📅", "Events", "Create events for entire classes and selected students."),
+          quickCard("./calendar.html", "🗓️", "Class calendar", "Pick ICT dates, color labels, school events, subjects, and subcategories."),
+          quickCard("./attendance.html", "✅", "Attendance", "Mark students present, absent, late, or excused."),
+          quickCard("./quiz.html", "📝", "Quizzes", "Create timed quizzes, set question types, grade attempts, and view analytics."),
+          quickCard("./messages.html", "💬", "Messages", "Send private messages to one student, a class, or everyone."),
+          quickCard("./notifications.html", "🔔", "Notifications", "See grading tasks, scheduled announcements, drafts, and retakes."),
+          quickCard("./profile.html", "👤", "Student profiles", "View student profiles and add student pictures."),
+          quickCard("./student-report.html", "📈", "Student reports", "View GPA, completed work, scores by subject, and export/print reports."),
+          quickCard("./class-report.html", "📋", "Class reports", "View class averages, missing work, and subject summaries."),
+          quickCard("./leaderboard.html", "🏆", "Leaderboard", "View student rankings by quiz points."),
+          quickCard("./savelists.html", "💾", "SaveList moderation", "Review student saves, remove content, ban, and unban."),
+          quickCard("./accounts.html", "🔑", "Student accounts", "View student usernames and account details."),
+          ...(management ? [
+            quickCard("./activity.html", "🧾", "Activity log", "Review important staff actions."),
+            quickCard("./student-access.html", "ID", "Student access", "Open a protected owner view of a student's account data."),
+            quickCard("./owner.html", "👑", "Owner controls", "Manage administrators, co-owners, theme, and website WIP mode.")
+          ] : [])
+        ].join("");
+      }
+
+      return [
+        quickCard("./grades.html", "📊", "My grades", "View scores, letter grades, GPA, and completion status."),
+        quickCard("./announcements.html", "📢", "My announcements", "Read messages sent to you or your class."),
+        quickCard("./events.html", "📅", "My events", "View events selected for you or your class."),
+        quickCard("./quiz.html", "📝", "My quizzes", "Complete available quizzes, timed quizzes, and see graded feedback."),
+        quickCard("./notifications.html", "🔔", "Notifications", "See new quizzes, grades, announcements, events, and retakes."),
+        quickCard("./profile.html", "👤", "My profile", "View your profile, class, points, and quiz progress."),
+        quickCard("./leaderboard.html", "🏆", "Leaderboard", "See your quiz points ranking."),
+        quickCard("./savelists.html", "💾", "My SaveList", "Create and manage your school-monitored saved notes and images."),
+        quickCard("./grades.html", "🎓", "Student portal", "Open your full class and grade information.")
+      ].join("");
+    }
+
+    function skeletonCardsHtml(count = 5) {
+      return Array.from({ length: count }, () => `
+        <div class="donut-skeleton-card" aria-hidden="true">
+          <div class="donut-skeleton donut-skeleton-line sm" style="width:45%"></div>
+          <div class="donut-skeleton donut-skeleton-line lg" style="width:62%"></div>
+          <div class="donut-skeleton donut-skeleton-line sm" style="width:74%"></div>
+        </div>
+      `).join("");
+    }
+
+    function skeletonRowsHtml(count = 4) {
+      return Array.from({ length: count }, () => `
+        <div class="donut-skeleton-row" aria-hidden="true">
+          <div class="donut-skeleton donut-skeleton-line" style="width:58%"></div>
+          <div class="donut-skeleton donut-skeleton-line sm" style="width:36%"></div>
+        </div>
+      `).join("");
+    }
+
+    function renderDashboardSkeletons(role) {
+      const staff = ["admin", "co-owner", "owner"].includes(role);
+      elements.summaryGrid.innerHTML = skeletonCardsHtml(5);
+      elements.mainListTitle.textContent = staff ? "Newest students" : "Latest grades";
+      elements.mainListLink.href = staff ? "./grades.html" : "./grades.html";
+      elements.mainListLink.textContent = staff ? "Manage students" : "View all grades";
+      elements.mainList.innerHTML = skeletonRowsHtml(4);
+      elements.statusList.innerHTML = staff ? skeletonRowsHtml(3) : "";
+      elements.announcementList.innerHTML = skeletonRowsHtml(3);
+    }
+
+    function renderDashboardChrome(profile, { loading = false } = {}) {
+      if (!profile) return;
+      const staff = ["admin", "co-owner", "owner"].includes(profile.role);
+      const management = ["owner", "co-owner"].includes(profile.role);
+      renderProfile(profile);
+      setAdminVisibility(staff);
+      document.querySelectorAll(".owner-only").forEach((item) => item.classList.toggle("hidden", !management));
+      elements.quickGrid.innerHTML = renderQuickGrid(profile.role);
+      elements.banNotice.classList.add("hidden");
+      showOnly("app");
+      if (loading) {
+        elements.refreshButton.disabled = true;
+        elements.mobileRefreshButton.disabled = true;
+        renderDashboardSkeletons(profile.role);
+      }
     }
 
     function renderAdminDashboard() {
@@ -1344,34 +1457,14 @@
         summaryCard("SaveLists", dashboardData.saves.length, `${bannedStudents.length} banned students`)
       ].join("");
 
-      elements.quickGrid.innerHTML = [
-        quickCard("./grades.html", "📊", "Grades & setup", "Manage classes, students, subjects, subcategories, and grades."),
-        quickCard("./announcements.html", "📢", "Announcements", "Send rich announcements to grades or selected students."),
-        quickCard("./events.html", "📅", "Events", "Create events for entire classes and selected students."),
-        quickCard("./calendar.html", "🗓️", "Class calendar", "Pick ICT dates, color labels, school events, subjects, and subcategories."),
-        quickCard("./attendance.html", "✅", "Attendance", "Mark students present, absent, late, or excused."),
-        quickCard("./quiz.html", "📝", "Quizzes", "Create timed quizzes, set question types, grade attempts, and view analytics."),
-        quickCard("./messages.html", "💬", "Messages", "Send private messages to one student, a class, or everyone."),
-        quickCard("./notifications.html", "🔔", "Notifications", "See grading tasks, scheduled announcements, drafts, and retakes."),
-        quickCard("./profile.html", "👤", "Student profiles", "View student profiles and add student pictures."),
-        quickCard("./student-report.html", "📈", "Student reports", "View GPA, completed work, scores by subject, and export/print reports."),
-        quickCard("./class-report.html", "📋", "Class reports", "View class averages, missing work, and subject summaries."),
-        quickCard("./leaderboard.html", "🏆", "Leaderboard", "View student rankings by quiz points."),
-        quickCard("./savelists.html", "💾", "SaveList moderation", "Review student saves, remove content, ban, and unban."),
-        quickCard("./accounts.html", "🔑", "Student accounts", "View student usernames and account details."),
-        ...(["owner", "co-owner"].includes(currentProfile.role) ? [
-          quickCard("./activity.html", "🧾", "Activity log", "Review important staff actions."),
-          quickCard("./student-access.html", "ID", "Student access", "Open a protected owner view of a student's account data."),
-          quickCard("./owner.html", "👑", "Owner controls", "Manage administrators, co-owners, theme, and website WIP mode.")
-        ] : [])
-      ].join("");
+      elements.quickGrid.innerHTML = renderQuickGrid(currentProfile.role);
 
       elements.mainListTitle.textContent = "Newest students";
       elements.mainListLink.href = "./grades.html";
       elements.mainListLink.textContent = "Manage students";
 
       const newestStudents = [...students]
-        .sort((a, b) => timestampToMillis(b.createdAt) - timestampToMillis(a.createdAt))
+        .sort((a, b) => timestampMillis(b.createdAt) - timestampMillis(a.createdAt))
         .slice(0, 6);
 
       elements.mainList.innerHTML = newestStudents.length
@@ -1465,17 +1558,7 @@
         summaryCard("Not done", notDoneCount, "Remaining visible grade items")
       ].join("");
 
-      elements.quickGrid.innerHTML = [
-        quickCard("./grades.html", "📊", "My grades", "View scores, letter grades, GPA, and completion status."),
-        quickCard("./announcements.html", "📢", "My announcements", "Read messages sent to you or your class."),
-        quickCard("./events.html", "📅", "My events", "View events selected for you or your class."),
-        quickCard("./quiz.html", "📝", "My quizzes", "Complete available quizzes, timed quizzes, and see graded feedback."),
-        quickCard("./notifications.html", "🔔", "Notifications", "See new quizzes, grades, announcements, events, and retakes."),
-        quickCard("./profile.html", "👤", "My profile", "View your profile, class, points, and quiz progress."),
-        quickCard("./leaderboard.html", "🏆", "Leaderboard", "See your quiz points ranking."),
-        quickCard("./savelists.html", "💾", "My SaveList", "Create and manage your school-monitored saved notes and images."),
-        quickCard("./grades.html", "🎓", "Student portal", "Open your full class and grade information.")
-      ].join("");
+      elements.quickGrid.innerHTML = renderQuickGrid(currentProfile.role);
 
       elements.mainListTitle.textContent = "Latest grades";
       elements.mainListLink.href = "./grades.html";
@@ -1549,7 +1632,7 @@
         ? items
         : items.filter(isVisibleAnnouncement);
       const sorted = [...visibleItems]
-        .sort((a, b) => timestampToMillis(b.createdAt) - timestampToMillis(a.createdAt))
+        .sort((a, b) => timestampMillis(b.createdAt) - timestampMillis(a.createdAt))
         .slice(0, 5);
 
       elements.announcementList.innerHTML = sorted.length
@@ -1575,6 +1658,7 @@
       elements.mobileRefreshButton.disabled = true;
 
       try {
+        window.DonutShell?.setLoading?.(true);
         dashboardData = ["admin", "co-owner", "owner"].includes(currentProfile.role)
           ? await loadAdminData()
           : await loadStudentData(auth.currentUser.uid);
@@ -1594,6 +1678,7 @@
       } finally {
         elements.refreshButton.disabled = false;
         elements.mobileRefreshButton.disabled = false;
+        window.dispatchEvent(new CustomEvent("donut-data-ready"));
       }
     }
 
@@ -1636,40 +1721,63 @@
     document.querySelectorAll(".nav-item").forEach((item) => item.addEventListener("click", closeSidebar));
     elements.refreshButton.addEventListener("click", refreshDashboard);
     elements.mobileRefreshButton.addEventListener("click", refreshDashboard);
-    elements.logoutButton.addEventListener("click", async () => signOut(auth));
+    elements.logoutButton.addEventListener("click", async () => {
+      clearCachedDashboardShell();
+      await signOut(auth);
+    });
+
+    const cachedDashboardProfile = readCachedDashboardProfile();
+    if (cachedDashboardProfile) {
+      renderDashboardChrome(cachedDashboardProfile, { loading: true });
+    }
 
     onAuthStateChanged(auth, async (user) => {
-      showOnly("loading");
       currentProfile = null;
       dashboardData = null;
 
       if (!user) {
+        clearCachedDashboardShell();
         elements.studentLoginMessage.textContent = "";
         elements.adminLoginMessage.textContent = "";
         showOnly("login");
+        window.dispatchEvent(new CustomEvent("donut-data-ready"));
         return;
+      }
+
+      const cached = readCachedDashboardProfile();
+      if (cached && cached.id === user.uid) {
+        renderDashboardChrome(cached, { loading: true });
+      } else {
+        showOnly("loading");
       }
 
       try {
         const profileSnapshot = await getDoc(doc(db, "users", user.uid));
         if (!profileSnapshot.exists()) {
+          clearCachedDashboardShell();
           await signOut(auth);
           alert("This account does not have a Superstar user profile.");
+          window.dispatchEvent(new CustomEvent("donut-data-ready"));
           return;
         }
 
         currentProfile = profileSnapshot.data();
         if (!["owner", "co-owner", "admin", "student"].includes(currentProfile.role)) {
+          clearCachedDashboardShell();
           await signOut(auth);
           alert("This account has an unsupported role.");
+          window.dispatchEvent(new CustomEvent("donut-data-ready"));
           return;
         }
 
+        renderDashboardChrome(currentProfile, { loading: true });
         await refreshDashboard();
         showOnly("app");
       } catch (error) {
         console.error(error);
+        clearCachedDashboardShell();
         await signOut(auth);
+        window.dispatchEvent(new CustomEvent("donut-data-ready"));
         alert(`Could not open the dashboard: ${error.message}`);
       }
     });

@@ -1,7 +1,9 @@
-import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
-import { doc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
-import { auth, db } from "./firebase-init.js";
-import { loadNotificationItems, unreadNotificationCount } from "./notification-center.js";
+let auth = null;
+let db = null;
+let authApi = null;
+let firestoreApi = null;
+let notificationApi = null;
+let firebaseBootPromise = null;
 
 const page = (location.pathname.split("/").pop() || "index.html").toLowerCase();
 const isOwnerPage = page === "owner.html";
@@ -18,6 +20,9 @@ let profileResolved = false;
 let unsubscribeProfile = null;
 
 const SIDEBAR_COLLAPSE_KEY = "superstar.sidebarCollapsed";
+const SHELL_PROFILE_KEY = "superstar.shellProfile";
+const SHELL_UNREAD_KEY = "superstar.shellUnreadCount";
+const VALID_SHELL_ROLES = new Set(["student", "admin", "co-owner", "owner"]);
 const FORM_DRAFT_PREFIX = "superstar.formDraft";
 const DRAFT_EXCLUDED_FORM_PATTERN = /(login|sign[-_]?in|auth|password|ban|delete|takequiz)/i;
 const draftTouchedFields = new WeakSet();
@@ -32,9 +37,150 @@ let notificationRefreshTimer = null;
 let cachedNotificationItems = null;
 let lastNotificationFetchAt = 0;
 let notificationRefreshPromise = null;
+let loadingObserver = null;
+const prefetchedUrls = new Set();
 
 const NOTIFICATION_POLL_MS = 180000;
 const NOTIFICATION_MIN_REFRESH_MS = 60000;
+
+function readCachedShellProfile() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SHELL_PROFILE_KEY) || "null");
+    if (!raw || typeof raw !== "object") return null;
+    const id = typeof raw.id === "string" ? raw.id.trim() : "";
+    const role = typeof raw.role === "string" ? raw.role.trim().toLowerCase() : "";
+    if (!id || !VALID_SHELL_ROLES.has(role)) return null;
+    return {
+      id,
+      name: typeof raw.name === "string" ? raw.name : "",
+      username: typeof raw.username === "string" ? raw.username : "",
+      role
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedShellProfile(profile) {
+  if (!profile?.id || !VALID_SHELL_ROLES.has(String(profile.role || "").toLowerCase())) return;
+  try {
+    localStorage.setItem(SHELL_PROFILE_KEY, JSON.stringify({
+      id: String(profile.id),
+      name: String(profile.name || ""),
+      username: String(profile.username || ""),
+      role: String(profile.role).toLowerCase()
+    }));
+  } catch {}
+}
+
+function clearCachedShellProfile() {
+  try {
+    localStorage.removeItem(SHELL_PROFILE_KEY);
+    localStorage.removeItem(SHELL_UNREAD_KEY);
+  } catch {}
+}
+
+function readCachedUnreadCount() {
+  try {
+    const count = Number(localStorage.getItem(SHELL_UNREAD_KEY) || "0");
+    return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeCachedUnreadCount(count) {
+  try {
+    localStorage.setItem(SHELL_UNREAD_KEY, String(Math.max(0, Math.floor(Number(count) || 0))));
+  } catch {}
+}
+
+function whenBodyReady(callback) {
+  if (document.body) {
+    callback();
+  } else {
+    document.addEventListener("DOMContentLoaded", callback, { once: true });
+  }
+}
+
+function ensureLoadingBar() {
+  if (!document.body) return null;
+  let bar = document.getElementById("donutLoadingBar");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "donutLoadingBar";
+    bar.className = "donut-loading-bar";
+    bar.setAttribute("aria-hidden", "true");
+    document.body.prepend(bar);
+  }
+  return bar;
+}
+
+function setLoadingBar(active) {
+  whenBodyReady(() => {
+    const bar = ensureLoadingBar();
+    if (bar) bar.classList.toggle("active", Boolean(active));
+  });
+}
+
+function hasVisiblePageLoader() {
+  return ["loadingView", "loading"].some((id) => {
+    const el = document.getElementById(id);
+    return el && !el.classList.contains("hidden");
+  });
+}
+
+function observePageLoading() {
+  if (loadingObserver || !document.body) return;
+  const targets = ["loadingView", "loading"].map((id) => document.getElementById(id)).filter(Boolean);
+  if (!targets.length) return;
+  loadingObserver = new MutationObserver(() => {
+    if (!hasVisiblePageLoader()) {
+      setLoadingBar(false);
+    }
+  });
+  targets.forEach((el) => {
+    loadingObserver.observe(el, { attributes: true, attributeFilter: ["class"] });
+  });
+}
+
+function prefetchHref(href) {
+  if (!href || navigator.connection?.saveData === true) return;
+  try {
+    const url = new URL(href, location.href);
+    if (url.origin !== location.origin) return;
+    const targetFile = (url.pathname.split("/").pop() || "").toLowerCase();
+    if (!targetFile.endsWith(".html") || targetFile === page) return;
+    if (prefetchedUrls.has(url.href)) return;
+    prefetchedUrls.add(url.href);
+    const link = document.createElement("link");
+    link.rel = "prefetch";
+    link.as = "document";
+    link.href = url.href;
+    document.head?.appendChild(link);
+  } catch {}
+}
+
+function setupLinkPrefetch() {
+  const onPointer = (event) => {
+    const anchor = event.target?.closest?.("a[href]");
+    if (anchor) prefetchHref(anchor.getAttribute("href"));
+  };
+  document.addEventListener("pointerenter", onPointer, true);
+  document.addEventListener("pointerdown", onPointer, true);
+}
+
+function hydrateCachedShell() {
+  setupLinkPrefetch();
+  if (isLoginPage || isMaintenancePage) return;
+  const cached = readCachedShellProfile();
+  if (cached && (!isOwnerPage || isManagementRole(cached.role))) {
+    notificationUnreadCount = readCachedUnreadCount();
+    updateShell(cached);
+  }
+  setLoadingBar(true);
+  observePageLoading();
+}
 
 function sidebarCollapsed() {
   return localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === "1";
@@ -362,7 +508,8 @@ function renderNotificationBadges() {
 }
 
 async function refreshNotificationBadge(options = {}) {
-  if (!currentProfile?.id) {
+  const activeProfile = currentProfile || (!authResolved ? readCachedShellProfile() : null);
+  if (!activeProfile?.id) {
     notificationUnreadCount = 0;
     cachedNotificationItems = null;
     lastNotificationFetchAt = 0;
@@ -373,20 +520,27 @@ async function refreshNotificationBadge(options = {}) {
   if (Array.isArray(options.items)) {
     cachedNotificationItems = options.items;
     lastNotificationFetchAt = Date.now();
-    notificationUnreadCount = unreadNotificationCount(currentProfile.id, cachedNotificationItems);
+    if (notificationApi) {
+      notificationUnreadCount = notificationApi.unreadNotificationCount(activeProfile.id, cachedNotificationItems);
+      writeCachedUnreadCount(notificationUnreadCount);
+    }
     renderNotificationBadges();
     return;
   }
 
-  if (options.localOnly && Array.isArray(cachedNotificationItems)) {
-    notificationUnreadCount = unreadNotificationCount(currentProfile.id, cachedNotificationItems);
+  if (options.localOnly && Array.isArray(cachedNotificationItems) && notificationApi) {
+    notificationUnreadCount = notificationApi.unreadNotificationCount(activeProfile.id, cachedNotificationItems);
+    writeCachedUnreadCount(notificationUnreadCount);
     renderNotificationBadges();
     return;
   }
+
+  if (!db || !notificationApi || !currentProfile?.id) return;
 
   const now = Date.now();
   if (!options.force && Array.isArray(cachedNotificationItems) && (document.hidden || now - lastNotificationFetchAt < NOTIFICATION_MIN_REFRESH_MS)) {
-    notificationUnreadCount = unreadNotificationCount(currentProfile.id, cachedNotificationItems);
+    notificationUnreadCount = notificationApi.unreadNotificationCount(currentProfile.id, cachedNotificationItems);
+    writeCachedUnreadCount(notificationUnreadCount);
     renderNotificationBadges();
     return;
   }
@@ -396,11 +550,12 @@ async function refreshNotificationBadge(options = {}) {
   const userId = currentProfile.id;
   notificationRefreshPromise = (async () => {
     try {
-      const items = await loadNotificationItems(db, currentProfile);
+      const items = await notificationApi.loadNotificationItems(db, currentProfile);
       if (currentProfile?.id !== userId) return;
       cachedNotificationItems = items;
       lastNotificationFetchAt = Date.now();
-      notificationUnreadCount = unreadNotificationCount(userId, items);
+      notificationUnreadCount = notificationApi.unreadNotificationCount(userId, items);
+      writeCachedUnreadCount(notificationUnreadCount);
       renderNotificationBadges();
     } catch (error) {
       console.warn("Could not refresh notification badge:", error);
@@ -520,6 +675,7 @@ function enhanceDashboardSidebar() {
   }
   setupNavigationSearch(search, nav);
   revealCurrentNavigation(nav);
+  renderNotificationBadges();
   return true;
 }
 
@@ -564,7 +720,7 @@ function enforceAccess() {
     // Do not redirect immediately after Firebase auth resolves.
     // The user profile can take a moment longer to load. If we redirect before the role is known,
     // owners and co-owners get sent to maintenance even though they are allowed in WIP mode.
-    if (auth.currentUser && !profileResolved) return;
+    if (auth?.currentUser && !profileResolved) return;
 
     // Owners and co-owners may still access the site while WIP mode is on.
     if (isManagementRole(currentProfile?.role)) return;
@@ -575,7 +731,7 @@ function enforceAccess() {
 
   // If WIP is off, maintenance page should leave automatically.
   if (isMaintenancePage) {
-    location.replace(auth.currentUser ? "./dashboard.html" : "./index.html");
+    location.replace(auth?.currentUser ? "./dashboard.html" : "./index.html");
     return;
   }
 
@@ -724,7 +880,11 @@ function injectShell(profile) {
 }
 
 async function logoutEverywhere() {
-  await signOut(auth).catch(() => {});
+  clearCachedShellProfile();
+  try {
+    await bootFirebase();
+    if (authApi && auth) await authApi.signOut(auth).catch(() => {});
+  } catch {}
   currentProfile = null;
   cachedNotificationItems = null;
   lastNotificationFetchAt = 0;
@@ -747,22 +907,26 @@ function listenToProfile(user) {
   if (!user) {
     profileResolved = true;
     currentProfile = null;
+    clearCachedShellProfile();
     updateShell(null);
     enforceAccess();
     dispatchProfile();
+    if (!hasVisiblePageLoader()) setLoadingBar(false);
     return;
   }
 
-  unsubscribeProfile = onSnapshot(
-    doc(db, "users", user.uid),
+  unsubscribeProfile = firestoreApi.onSnapshot(
+    firestoreApi.doc(db, "users", user.uid),
     async (snapshot) => {
       profileResolved = true;
 
       if (!snapshot.exists()) {
         currentProfile = null;
+        clearCachedShellProfile();
         updateShell(null);
         dispatchProfile();
-        await signOut(auth).catch(() => {});
+        setLoadingBar(false);
+        await authApi.signOut(auth).catch(() => {});
         if (page !== "index.html") location.replace("./index.html");
         return;
       }
@@ -772,10 +936,12 @@ function listenToProfile(user) {
         ...snapshot.data()
       };
 
+      writeCachedShellProfile(currentProfile);
       updateShell(currentProfile);
       enforceAccess();
       dispatchProfile();
       startNotificationBadgeRefresh();
+      if (!hasVisiblePageLoader()) setLoadingBar(false);
     },
     async (error) => {
       console.warn("Could not listen for shell profile:", error);
@@ -783,41 +949,69 @@ function listenToProfile(user) {
       currentProfile = null;
       updateShell(null);
       dispatchProfile();
+      setLoadingBar(false);
     }
   );
 }
 
-onSnapshot(
-  doc(db, "settings", "site"),
-  (snapshot) => {
-    currentSettings = snapshot.exists()
-      ? { ...currentSettings, ...snapshot.data() }
-      : currentSettings;
+function bootFirebase() {
+  if (firebaseBootPromise) return firebaseBootPromise;
+  firebaseBootPromise = (async () => {
+    try {
+      const [firebaseInit, firebaseAuth, firebaseFirestore, notificationCenter] = await Promise.all([
+        import("./firebase-init.js"),
+        import("https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js"),
+        import("https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js"),
+        import("./notification-center.js")
+      ]);
 
-    enforceAccess();
-  },
-  (error) => {
-    console.warn("Could not listen for site settings:", error);
-  }
-);
+      auth = firebaseInit.auth;
+      db = firebaseInit.db;
+      authApi = firebaseAuth;
+      firestoreApi = firebaseFirestore;
+      notificationApi = notificationCenter;
 
-onAuthStateChanged(auth, (user) => {
-  authResolved = true;
-  profileResolved = false;
-  if (user) {
-    startFormDrafts(user);
-  } else {
-    draftUserId = "";
-    draftObserver?.disconnect();
-    draftObserver = null;
-    clearInterval(notificationRefreshTimer);
-    notificationRefreshTimer = null;
-    cachedNotificationItems = null;
-    lastNotificationFetchAt = 0;
-    notificationUnreadCount = 0;
-  }
-  listenToProfile(user);
-});
+      firestoreApi.onSnapshot(
+        firestoreApi.doc(db, "settings", "site"),
+        (snapshot) => {
+          currentSettings = snapshot.exists()
+            ? { ...currentSettings, ...snapshot.data() }
+            : currentSettings;
+
+          enforceAccess();
+        },
+        (error) => {
+          console.warn("Could not listen for site settings:", error);
+        }
+      );
+
+      authApi.onAuthStateChanged(auth, (user) => {
+        authResolved = true;
+        profileResolved = false;
+        if (user) {
+          startFormDrafts(user);
+        } else {
+          draftUserId = "";
+          draftObserver?.disconnect();
+          draftObserver = null;
+          clearInterval(notificationRefreshTimer);
+          notificationRefreshTimer = null;
+          cachedNotificationItems = null;
+          lastNotificationFetchAt = 0;
+          notificationUnreadCount = 0;
+        }
+        listenToProfile(user);
+      });
+    } catch (error) {
+      console.warn("Could not initialize school shell Firebase:", error);
+      setLoadingBar(false);
+    }
+  })();
+  return firebaseBootPromise;
+}
+
+whenBodyReady(hydrateCachedShell);
+bootFirebase();
 
 // Let page code ask the shell to refresh without reloading the page.
 window.DonutShell = {
@@ -830,8 +1024,10 @@ window.DonutShell = {
   get settings() {
     return currentSettings;
   },
+  getCachedProfile: readCachedShellProfile,
+  setLoading: setLoadingBar,
   refresh() {
-    updateShell(currentProfile);
+    updateShell(currentProfile || (!authResolved ? readCachedShellProfile() : null));
     enforceAccess();
     dispatchProfile();
   },
@@ -865,15 +1061,19 @@ window.DonutDrafts = {
 
 // Keep the sidebar correct when returning to the tab after signing in/out elsewhere.
 window.addEventListener("pageshow", () => {
-  updateShell(currentProfile);
+  updateShell(currentProfile || (!authResolved ? readCachedShellProfile() : null));
   enforceAccess();
   refreshNotificationBadge();
 });
 
 window.addEventListener("focus", () => {
-  updateShell(currentProfile);
+  updateShell(currentProfile || (!authResolved ? readCachedShellProfile() : null));
   enforceAccess();
   refreshNotificationBadge();
+});
+
+window.addEventListener("donut-data-ready", () => {
+  setLoadingBar(false);
 });
 
 window.addEventListener("superstar-notifications-changed", (event) => {

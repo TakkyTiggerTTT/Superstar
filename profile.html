@@ -158,6 +158,69 @@
     const date = (v) => stamp(v) ? new Date(stamp(v)).toLocaleString([], {dateStyle:"medium", timeStyle:"short"}) : "No date";
     const dataImage = (v) => typeof v === "string" && /^data:image\/(jpeg|png|webp);base64,/i.test(v) ? v : "";
 
+    function readCachedShellProfile(){
+      try{
+        const raw = JSON.parse(localStorage.getItem("superstar.shellProfile") || "null");
+        if(!raw || typeof raw !== "object") return null;
+        const id = typeof raw.id === "string" ? raw.id.trim() : "";
+        const role = typeof raw.role === "string" ? raw.role.trim().toLowerCase() : "";
+        if(!id || !["student","admin","co-owner","owner"].includes(role)) return null;
+        return {
+          id,
+          name: typeof raw.name === "string" ? raw.name : "",
+          username: typeof raw.username === "string" ? raw.username : "",
+          role
+        };
+      } catch {
+        return null;
+      }
+    }
+
+    function skeletonRowsHtml(count = 3){
+      return Array.from({ length: count }, () => `
+        <div class="donut-skeleton-row" aria-hidden="true">
+          <div class="donut-skeleton donut-skeleton-line" style="width:55%"></div>
+          <div class="donut-skeleton donut-skeleton-line sm" style="width:35%"></div>
+        </div>
+      `).join("");
+    }
+
+    function setDataControlsDisabled(disabled){
+      $("savePhotoBtn").disabled = disabled;
+      $("removePhotoBtn").disabled = disabled;
+      $("studentSelect").disabled = disabled;
+      $("refreshBtn").disabled = disabled;
+    }
+
+    function renderLoadingShell(shellProfile){
+      if(!shellProfile) return;
+      const canAdmin = isAdmin(shellProfile.role);
+      $("studentsTab").classList.toggle("hidden", !canAdmin);
+      $("adminTools").classList.toggle("hidden", !canAdmin);
+      setPhoto($("profilePhoto"), shellProfile);
+      $("profileName").textContent = nameOf(shellProfile);
+      $("profileClass").textContent = "Loading…";
+      $("profileRole").textContent = labelRole(shellProfile.role);
+      $("profileRank").textContent = "Rank: —";
+      $("profilePoints").textContent = "—";
+      $("pointsStat").textContent = "—";
+      $("completedStat").textContent = "—";
+      $("pendingStat").textContent = "—";
+      $("retakeStat").textContent = "—";
+      $("pageLead").textContent = canAdmin
+        ? "View student profiles and add student pictures."
+        : "View your student profile, quiz results, announcements, events, and SaveList.";
+
+      ["detailsList", "latestList", "quizList", "announcementList", "eventList", "saveList", "studentList"].forEach((id) => {
+        $(id).innerHTML = skeletonRowsHtml(3);
+      });
+      if(canAdmin){
+        $("studentSelect").innerHTML = '<option value="">Loading students…</option>';
+      }
+      setDataControlsDisabled(true);
+      showOnly("appView");
+    }
+
     function debug(text){ $("debugText").textContent = text; }
     function showOnly(id){ ["loadingView","signedOutView","appView"].forEach((x)=>$(x).classList.toggle("hidden", x !== id)); }
     function error(text){ $("errorBox").textContent = text; $("errorBox").classList.remove("hidden"); }
@@ -282,38 +345,45 @@
     async function loadAll(){
       clearError();
       if(!auth.currentUser || !me) return;
+      window.DonutShell?.setLoading?.(true);
+      setDataControlsDisabled(true);
       debug("Loading Firestore data…");
 
-      if(isAdmin(me.role)){
-        users = await safeLoad("users", async()=>docs(await getDocs(collection(db,"users"))));
-        classes = await safeLoad("classes", async()=>docs(await getDocs(collection(db,"classes"))));
-        attempts = await safeLoad("quiz attempts", async()=>docs(await getDocs(collection(db,"quizAttempts"))));
-        announcements = await safeLoad("announcements", async()=>docs(await getDocs(collection(db,"announcements"))));
-        events = await safeLoad("events", async()=>docs(await getDocs(collection(db,"events"))));
-        saves = await safeLoad("SaveList", async()=>docs(await getDocs(collection(db,"savelists"))));
-      } else {
-        users = [me];
-        classes = await safeLoad("class", async()=> me.classId ? docs(await getDocs(query(collection(db,"classes"), limit(100)))) : []);
-        attempts = await safeLoad("your quiz attempts", async()=>docs(await getDocs(query(collection(db,"quizAttempts"), where("studentId","==",me.id)))));
-        announcements = await safeLoad("your announcements", async()=>docs(await getDocs(query(collection(db,"announcements"), where("recipientIds","array-contains",me.id)))));
-        events = await safeLoad("your events", async()=>docs(await getDocs(query(collection(db,"events"), where("recipientIds","array-contains",me.id)))));
-        saves = await safeLoad("your SaveList", async()=>docs(await getDocs(query(collection(db,"savelists"), where("ownerId","==",me.id)))));
-      }
+      try{
+        if(isAdmin(me.role)){
+          users = await safeLoad("users", async()=>docs(await getDocs(collection(db,"users"))));
+          classes = await safeLoad("classes", async()=>docs(await getDocs(collection(db,"classes"))));
+          attempts = await safeLoad("quiz attempts", async()=>docs(await getDocs(collection(db,"quizAttempts"))));
+          announcements = await safeLoad("announcements", async()=>docs(await getDocs(collection(db,"announcements"))));
+          events = await safeLoad("events", async()=>docs(await getDocs(collection(db,"events"))));
+          saves = await safeLoad("SaveList", async()=>docs(await getDocs(collection(db,"savelists"))));
+        } else {
+          users = [me];
+          classes = await safeLoad("class", async()=> me.classId ? docs(await getDocs(query(collection(db,"classes"), limit(100)))) : []);
+          attempts = await safeLoad("your quiz attempts", async()=>docs(await getDocs(query(collection(db,"quizAttempts"), where("studentId","==",me.id)))));
+          announcements = await safeLoad("your announcements", async()=>docs(await getDocs(query(collection(db,"announcements"), where("recipientIds","array-contains",me.id)))));
+          events = await safeLoad("your events", async()=>docs(await getDocs(query(collection(db,"events"), where("recipientIds","array-contains",me.id)))));
+          saves = await safeLoad("your SaveList", async()=>docs(await getDocs(query(collection(db,"savelists"), where("ownerId","==",me.id)))));
+        }
 
-      if(!users.find((u)=>u.id === me.id)) users.push(me);
-      buildRanks();
-      renderStudents();
+        if(!users.find((u)=>u.id === me.id)) users.push(me);
+        buildRanks();
+        renderStudents();
 
-      let target = me;
-      if(isAdmin(me.role)){
-        const students = users.filter((u)=>u.role === "student");
-        if(selected && users.find((u)=>u.id === selected.id)) target = users.find((u)=>u.id === selected.id);
-        else target = students[0] || me;
+        let target = me;
+        if(isAdmin(me.role)){
+          const students = users.filter((u)=>u.role === "student");
+          if(selected && users.find((u)=>u.id === selected.id)) target = users.find((u)=>u.id === selected.id);
+          else target = students[0] || me;
+        }
+        $("pageLead").textContent = isAdmin(me.role) ? "View student profiles and add student pictures." : "View your student profile, quiz results, announcements, events, and SaveList.";
+        render(target);
+        showOnly("appView");
+        debug("Loaded.");
+      } finally {
+        setDataControlsDisabled(false);
+        window.dispatchEvent(new CustomEvent("donut-data-ready"));
       }
-      $("pageLead").textContent = isAdmin(me.role) ? "View student profiles and add student pictures." : "View your student profile, quiz results, announcements, events, and SaveList.";
-      render(target);
-      showOnly("appView");
-      debug("Loaded.");
     }
 
     async function compressImage(file){
@@ -369,23 +439,40 @@
       } catch(e){ $("photoMessage").className="msg err"; $("photoMessage").textContent=e.message || String(e); }
     });
 
+    const cachedProfileShell = readCachedShellProfile();
+    if(cachedProfileShell){
+      renderLoadingShell(cachedProfileShell);
+    }
+
     onAuthStateChanged(auth, async(user)=>{
       clearError();
-      if(!user){ showOnly("signedOutView"); return; }
-      showOnly("loadingView");
+      if(!user){
+        showOnly("signedOutView");
+        window.dispatchEvent(new CustomEvent("donut-data-ready"));
+        return;
+      }
+      const cached = readCachedShellProfile();
+      if(cached && cached.id === user.uid){
+        renderLoadingShell(cached);
+      } else {
+        showOnly("loadingView");
+      }
       try{
         debug("Reading users/" + user.uid + " …");
         const mySnap = await getDoc(doc(db,"users",user.uid));
         if(!mySnap.exists()){
           error("Your Authentication account exists, but Firestore users/" + user.uid + " does not exist.");
           showOnly("signedOutView");
+          window.dispatchEvent(new CustomEvent("donut-data-ready"));
           return;
         }
         me = { id:user.uid, ...mySnap.data() };
+        renderLoadingShell(me);
         await loadAll();
       } catch(e){
         error(e.message || String(e));
         showOnly("signedOutView");
+        window.dispatchEvent(new CustomEvent("donut-data-ready"));
       }
     });
   </script>

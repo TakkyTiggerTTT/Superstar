@@ -342,7 +342,7 @@
           <td>${result ? `${escapeHtml(result.letter)} · GPA ${result.points.toFixed(2)}` : "No score yet"}</td>
         </tr>`;
       });
-      const quizRows = summary.quizAttempts.sort((a,b)=>timestampToMillis(b.gradedAt || b.updatedAt || b.submittedAt)-timestampToMillis(a.gradedAt || a.updatedAt || a.submittedAt)).map(attempt => {
+      const quizRows = summary.quizAttempts.sort((a,b)=>timestampMillis(b.gradedAt || b.updatedAt || b.submittedAt)-timestampMillis(a.gradedAt || a.updatedAt || a.submittedAt)).map(attempt => {
         const quiz = data.quizzes.find(q => q.id === attempt.quizId);
         const title = attempt.quizTitle || quiz?.title || "Quiz attempt";
         const percent = Number(attempt.maxPoints||0)>0 ? Number(attempt.score||0)/Number(attempt.maxPoints||0)*100 : 0;

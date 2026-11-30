@@ -2197,7 +2197,7 @@ function getAudienceSelection(mode, classContainer, studentContainer) {
 }
 
 function formatAnnouncementDate(value) {
-  const milliseconds = timestampToMillis(value);
+  const milliseconds = timestampMillis(value);
   if (!milliseconds) return "Just now";
   return new Date(milliseconds).toLocaleString([], {
     year: "numeric",
@@ -2210,7 +2210,7 @@ function formatAnnouncementDate(value) {
 
 function sortAnnouncements(items) {
   return [...items].sort(
-    (a, b) => timestampToMillis(b.createdAt) - timestampToMillis(a.createdAt)
+    (a, b) => timestampMillis(b.createdAt) - timestampMillis(a.createdAt)
   );
 }
 

@@ -591,3 +591,96 @@ body.donut-shell-collapsed .donut-shell-collapse-button {
     padding-bottom: calc(20px + env(safe-area-inset-bottom)) !important;
   }
 }
+
+/* Top loading progress bar and shared skeleton placeholders. */
+.donut-loading-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100010;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .2s ease;
+  background: rgba(255, 255, 255, .06);
+}
+
+.donut-loading-bar.active {
+  opacity: 1;
+}
+
+.donut-loading-bar::before {
+  content: "";
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #ffb74d, #91aaff, transparent);
+  animation: donutProgressSweep 1.15s ease-in-out infinite;
+}
+
+.donut-skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .07);
+}
+
+.donut-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .11), transparent);
+  animation: donutShimmer 1.35s ease-in-out infinite;
+}
+
+.donut-skeleton-line {
+  height: 13px;
+  border-radius: 999px;
+}
+
+.donut-skeleton-line.lg {
+  height: 22px;
+}
+
+.donut-skeleton-line.sm {
+  height: 10px;
+}
+
+.donut-skeleton-card {
+  display: grid;
+  gap: 10px;
+  min-height: 112px;
+  padding: 20px;
+  border: 1px solid var(--donut-shell-border);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .04);
+}
+
+.donut-skeleton-row {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, .10);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .035);
+}
+
+@keyframes donutProgressSweep {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(340%); }
+}
+
+@keyframes donutShimmer {
+  100% { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .donut-loading-bar::before,
+  .donut-skeleton::after {
+    animation: none;
+  }
+}
