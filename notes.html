@@ -256,6 +256,8 @@
       background: rgba(255,255,255,.04);
     }
     .color-dot {
+      flex: 0 0 auto;
+      aspect-ratio: 1 / 1;
       width: 18px;
       height: 18px;
       border-radius: 50%;
@@ -683,6 +685,39 @@
       return template.innerHTML.trim();
     }
 
+    function encodeMeta(meta, cleanHtml) {
+      const tag = `<!--note-meta:${JSON.stringify({
+        color: meta.color || "default",
+        pinned: Boolean(meta.pinned),
+        paper: meta.paper || "dark"
+      })}-->`;
+      return `${tag}${cleanHtml || ""}`;
+    }
+
+    function parseNoteBody(rawHtml) {
+      const str = String(rawHtml || "");
+      const match = str.match(/^<!--note-meta:(\{.*?\})-->/);
+      if (!match) {
+        return { meta: { color: "default", pinned: false, paper: "dark" }, html: str };
+      }
+      let meta = { color: "default", pinned: false, paper: "dark" };
+      try {
+        const parsed = JSON.parse(match[1]);
+        meta = {
+          color: parsed.color || "default",
+          pinned: Boolean(parsed.pinned),
+          paper: parsed.paper || "dark"
+        };
+      } catch {}
+      return { meta, html: str.slice(match[0].length) };
+    }
+
+    function getNoteDrawing(note) {
+      if (note?.drawingData) return note.drawingData;
+      if (Array.isArray(note?.images) && note.images[0]) return note.images[0];
+      return "";
+    }
+
     function plainTextFromHtml(html) {
       const div = document.createElement("div");
       div.innerHTML = html || "";
@@ -787,14 +822,16 @@
       if (isDirty && !confirm("Discard unsaved changes to this note?")) return;
       const note = notes.find((item) => item.id === noteId);
       if (!note) return;
+      const { meta, html } = parseNoteBody(note.bodyHtml);
+      const drawing = getNoteDrawing(note);
       activeNoteId = note.id;
       currentImages = Array.isArray(note.images) ? note.images : [];
       els.noteTitle.value = note.title || "";
-      els.noteBody.innerHTML = sanitizeRichHtml(note.bodyHtml || "");
-      setNoteColor(note.noteColor || "default");
-      setPinned(note.pinned === true);
-      setPaper(note.canvasBg || "dark");
-      loadDrawingData(note.drawingData || "");
+      els.noteBody.innerHTML = sanitizeRichHtml(html);
+      setNoteColor(note.noteColor || meta.color || "default");
+      setPinned(note.pinned === true || meta.pinned === true);
+      setPaper(note.canvasBg || meta.paper || "dark");
+      loadDrawingData(drawing);
       els.deleteNoteBtn.classList.remove("hidden");
       isDirty = false;
       setStatus(`Opened · ${formatShortDate(note.updatedAt || note.createdAt)}`);
@@ -804,10 +841,13 @@
     function renderNotesList() {
       const q = els.noteSearch.value.trim().toLowerCase();
       const filtered = notes.filter((note) => {
-        if (activeFilter === "pinned" && !note.pinned) return false;
-        if (activeFilter === "drawing" && !note.drawingData) return false;
+        const { meta, html } = parseNoteBody(note.bodyHtml);
+        const pinned = note.pinned === true || meta.pinned === true;
+        const drawing = getNoteDrawing(note);
+        if (activeFilter === "pinned" && !pinned) return false;
+        if (activeFilter === "drawing" && !drawing) return false;
         if (q) {
-          const text = `${note.title || ""} ${plainTextFromHtml(note.bodyHtml || "")}`.toLowerCase();
+          const text = `${note.title || ""} ${plainTextFromHtml(html)}`.toLowerCase();
           if (!text.includes(q)) return false;
         }
         return true;
@@ -819,15 +859,19 @@
       }
 
       els.notesList.innerHTML = filtered.map((note) => {
-        const snippet = plainTextFromHtml(note.bodyHtml || "");
+        const { meta, html } = parseNoteBody(note.bodyHtml);
+        const pinned = note.pinned === true || meta.pinned === true;
+        const color = note.noteColor || meta.color || "default";
+        const drawing = getNoteDrawing(note);
+        const snippet = plainTextFromHtml(html);
         return `
-          <button class="note-card${note.id === activeNoteId ? " active" : ""}" type="button" data-note-id="${escapeHtml(note.id)}" data-color="${escapeHtml(note.noteColor || "default")}">
+          <button class="note-card${note.id === activeNoteId ? " active" : ""}" type="button" data-note-id="${escapeHtml(note.id)}" data-color="${escapeHtml(color)}">
             <div class="note-card-top">
               <span class="note-card-title">${escapeHtml(note.title || "Untitled note")}</span>
-              ${note.pinned ? '<span title="Pinned">📌</span>' : ""}
+              ${pinned ? '<span title="Pinned">📌</span>' : ""}
             </div>
             ${snippet ? `<div class="note-card-snippet">${escapeHtml(snippet)}</div>` : ""}
-            ${note.drawingData ? `<img class="note-card-thumb" src="${escapeHtml(note.drawingData)}" alt="Drawing preview">` : ""}
+            ${drawing ? `<img class="note-card-thumb" src="${escapeHtml(drawing)}" alt="Drawing preview">` : ""}
             <div class="note-card-date">${escapeHtml(formatShortDate(note.updatedAt || note.createdAt))}</div>
           </button>
         `;
@@ -844,7 +888,9 @@
       notes = snap.docs
         .map((d) => ({ id: d.id, ...d.data() }))
         .sort((a, b) => {
-          if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+          const aPinned = a.pinned === true || parseNoteBody(a.bodyHtml).meta.pinned === true;
+          const bPinned = b.pinned === true || parseNoteBody(b.bodyHtml).meta.pinned === true;
+          if (aPinned !== bPinned) return aPinned ? -1 : 1;
           return timestampMs(b.updatedAt || b.createdAt) - timestampMs(a.updatedAt || a.createdAt);
         });
       renderNotesList();
@@ -852,17 +898,24 @@
 
     function exportDrawingData() {
       if (!hasInk) return "";
-      let dataUrl = els.drawCanvas.toDataURL("image/webp", 0.85);
-      if (!dataUrl.startsWith("data:image/webp")) {
-        dataUrl = els.drawCanvas.toDataURL("image/png");
+      for (const quality of [0.82, 0.65, 0.48]) {
+        const url = els.drawCanvas.toDataURL("image/webp", quality);
+        if (url.startsWith("data:image/webp") && url.length <= 320000) return url;
       }
-      return dataUrl;
+      const pngUrl = els.drawCanvas.toDataURL("image/png");
+      if (pngUrl.length <= 320000) return pngUrl;
+      const small = document.createElement("canvas");
+      small.width = 800;
+      small.height = 480;
+      small.getContext("2d").drawImage(els.drawCanvas, 0, 0, small.width, small.height);
+      const smallWebp = small.toDataURL("image/webp", 0.72);
+      return smallWebp.startsWith("data:image/webp") ? smallWebp : small.toDataURL("image/png");
     }
 
     async function saveNote() {
       const title = els.noteTitle.value.trim() || "Untitled note";
-      const bodyHtml = sanitizeRichHtml(els.noteBody.innerHTML);
-      const bodyText = plainTextFromHtml(bodyHtml);
+      const cleanHtml = sanitizeRichHtml(els.noteBody.innerHTML);
+      const bodyText = plainTextFromHtml(cleanHtml);
       const drawingData = exportDrawingData();
 
       if (!bodyText && !drawingData && !els.noteTitle.value.trim()) {
@@ -870,36 +923,45 @@
         return;
       }
 
-      if (drawingData.length > 650000) {
+      const bodyHtml = encodeMeta({
+        color: noteColor,
+        pinned: isPinned,
+        paper: els.paperSelect.value || "dark"
+      }, cleanHtml);
+
+      if (bodyHtml.length > 20000) {
+        setStatus("Note text is too long. Shorten it before saving.", "error");
+        return;
+      }
+
+      if (drawingData.length > 330000) {
         setStatus("Drawing is too large to save. Try clearing some strokes.", "error");
         return;
       }
 
+      const images = drawingData ? [drawingData] : [];
       els.saveNoteBtn.disabled = true;
       setStatus("Saving...");
       try {
-        const payload = {
-          title,
-          bodyHtml,
-          images: currentImages,
-          drawingData,
-          canvasBg: els.paperSelect.value || "dark",
-          noteColor,
-          pinned: isPinned,
-          updatedAt: serverTimestamp()
-        };
-
         if (activeNoteId) {
-          await setDoc(doc(db, "savelists", activeNoteId), payload, { merge: true });
+          await setDoc(doc(db, "savelists", activeNoteId), {
+            title,
+            bodyHtml,
+            images,
+            updatedAt: serverTimestamp()
+          }, { merge: true });
         } else {
           const ref = await addDoc(collection(db, "savelists"), {
-            ...payload,
             ownerId: currentUser.uid,
             ownerName: currentProfile.name || currentProfile.username || "User",
-            ownerRole: currentProfile.role || "student",
+            ownerRole: currentProfile.role,
             ownerClassId: currentProfile.classId || "",
             ownerClassName: currentProfile.className || "",
-            createdAt: serverTimestamp()
+            title,
+            bodyHtml,
+            images,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
           });
           activeNoteId = ref.id;
           els.deleteNoteBtn.classList.remove("hidden");
