@@ -4,7 +4,7 @@ import {
   query,
   where
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
-import { timestampMillis } from "./school-utils.js";
+import { timestampMillis } from "./school-utils.js?v=20261130";
 
 export { timestampMillis };
 
