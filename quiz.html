@@ -398,7 +398,10 @@
       <section class="tabpage active" id="createTab">
         <div class="grid">
           <section class="panel">
-            <h2>Create quiz</h2>
+            <div class="item-head" style="margin-bottom:8px;">
+              <h2 id="createQuizHeading" style="margin:0;">Create quiz</h2>
+              <button class="button secondary hidden" id="cancelEditQuizButton" type="button">Cancel edit</button>
+            </div>
             <p class="note">Students only see the questions. Admins manually grade submitted answers later.</p>
             <form id="quizForm">
               <div class="field">
@@ -681,6 +684,7 @@
     let questions = [];
     let activeQuiz = null;
     let activeGradeAttempt = null;
+    let editingQuizId = null;
     let quizTimerInterval = null;
     let quizDeadline = 0;
     let draftSaveTimeout = null;
@@ -1219,7 +1223,7 @@
       syncQuizGradeSelect();
       syncQuizSelects();
       renderTargetChecks();
-      restoreQuizBuilderQuestions();
+      if (!editingQuizId) restoreQuizBuilderQuestions();
       renderQuestionBuilder();
       renderAdminQuizzes();
       renderAttemptTable();
@@ -1249,7 +1253,8 @@
               </div>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                 ${quiz.isPrivate === true
-                  ? `<button class="button accent" data-toggle-quiz-visibility="${escapeHtml(quiz.id)}" type="button">Release to students</button>`
+                  ? `<button class="button secondary" data-edit-quiz="${escapeHtml(quiz.id)}" type="button">✏️ Edit</button>
+                     <button class="button accent" data-toggle-quiz-visibility="${escapeHtml(quiz.id)}" type="button">Release to students</button>`
                   : `<button class="button secondary" data-toggle-quiz-visibility="${escapeHtml(quiz.id)}" type="button">Make private</button>`}
                 <button class="button danger" data-delete-quiz="${escapeHtml(quiz.id)}" type="button">Delete</button>
               </div>
@@ -1542,6 +1547,89 @@
       }).join("");
     }
 
+    function updateEditQuizUi() {
+      const heading = document.getElementById("createQuizHeading");
+      const cancelBtn = document.getElementById("cancelEditQuizButton");
+      if (heading) heading.textContent = editingQuizId ? "Edit private quiz" : "Create quiz";
+      if (cancelBtn) cancelBtn.classList.toggle("hidden", !editingQuizId);
+      if (els.savePrivateQuizButton) {
+        els.savePrivateQuizButton.textContent = editingQuizId ? "🔒 Save private changes" : "🔒 Save as private";
+      }
+      if (els.publishQuizButton) {
+        els.publishQuizButton.textContent = editingQuizId ? "Save & publish quiz" : "Publish quiz";
+      }
+    }
+
+    function startEditQuiz(quizId) {
+      const quiz = data.quizzes.find((item) => item.id === quizId && item.isPrivate === true);
+      if (!quiz) return;
+      editingQuizId = quiz.id;
+      els.createMessage.className = "message";
+      els.createMessage.textContent = "";
+
+      els.quizTitle.value = quiz.title || "";
+      els.quizGrade.value = quiz.curriculumClassId || "";
+      syncQuizSelects();
+      els.quizSubject.value = quiz.subjectId || "";
+      syncQuizSelects();
+      els.quizCategory.value = quiz.categoryId || "";
+      els.quizInstructions.value = quiz.instructions || "";
+      if (els.allowRetakes) els.allowRetakes.checked = quiz.allowRetakes !== false;
+      if (els.allowTts) els.allowTts.checked = quiz.ttsEnabled !== false;
+      if (els.timeLimitMinutes) els.timeLimitMinutes.value = String(quiz.timeLimitMinutes || 0);
+
+      const classIdSet = new Set(Array.isArray(quiz.classIds) ? quiz.classIds : []);
+      els.classTargets.querySelectorAll("input[type='checkbox']").forEach((input) => {
+        input.checked = classIdSet.has(input.value);
+      });
+      const targetIds = new Set(
+        Array.isArray(quiz.savedRecipientIds) && quiz.savedRecipientIds.length
+          ? quiz.savedRecipientIds
+          : (quiz.recipientIds || [])
+      );
+      els.studentTargets.querySelectorAll("input[type='checkbox']").forEach((input) => {
+        const student = getUser(input.value);
+        const coveredByClass = student && classIdSet.has(student.classId);
+        input.checked = targetIds.has(input.value) && !coveredByClass;
+      });
+
+      const savedNotes = data.answerKeys?.[quiz.id]?.notesByQuestionId || {};
+      questions = (quiz.questions || []).map((q) => ({
+        id: String(q.id || uid()),
+        text: String(q.text || ""),
+        points: Math.max(0.5, Number(q.points || 1)),
+        type: normalizeQuestionType(q.type),
+        options: Array.isArray(q.options) ? q.options.map((o) => String(o)) : [],
+        imageUrl: String(q.imageUrl || ""),
+        answerNote: String(savedNotes[q.id] || ""),
+        allowDraw: Boolean(q.allowDraw)
+      }));
+      if (!questions.length) {
+        questions = [{ id: uid(), text: "", points: 1, type: "text", options: [], answerNote: "", allowDraw: false }];
+      }
+
+      renderQuestionBuilder();
+      updateEditQuizUi();
+      document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === "createTab"));
+      document.querySelectorAll(".tabpage").forEach((p) => p.classList.toggle("active", p.id === "createTab"));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function cancelEditQuiz() {
+      editingQuizId = null;
+      els.quizForm.reset();
+      if (els.allowRetakes) els.allowRetakes.checked = true;
+      if (els.allowTts) els.allowTts.checked = true;
+      if (els.timeLimitMinutes) els.timeLimitMinutes.value = "0";
+      els.quizGrade.value = "";
+      syncQuizSelects();
+      questions = [{ id: uid(), text: "", points: 1, type: "text", options: [], answerNote: "", allowDraw: false }];
+      renderQuestionBuilder();
+      updateEditQuizUi();
+      els.createMessage.className = "message";
+      els.createMessage.textContent = "";
+    }
+
     async function publishQuiz({ isPrivate = false } = {}) {
       collectQuestionsFromDom();
       els.createMessage.className = "message";
@@ -1597,7 +1685,7 @@
           };
         });
         const totalPoints = safeQuestions.reduce((sum, question) => sum + question.points, 0);
-        const quizRef = await addDoc(collection(db, "quizzes"), {
+        const quizPayload = {
           title,
           curriculumClassId: curriculumClass.id,
           curriculumClassName: curriculumClass.name || "Grade",
@@ -1617,36 +1705,78 @@
           isPrivate: Boolean(isPrivate),
           savedRecipientIds: recipients.map((student) => student.id),
           recipientIds: isPrivate ? [] : recipients.map((student) => student.id),
-          recipientNames: recipients.map((student) => student.name || student.username || student.email),
-          createdBy: auth.currentUser.uid,
-          createdByName: profile.name || profile.username || "Admin",
-          createdAt: serverTimestamp()
-        });
-        await writeLog(isPrivate ? "Saved private quiz" : "Published quiz", quizRef.id, title);
+          recipientNames: recipients.map((student) => student.name || student.username || student.email)
+        };
 
         const answerNotesMap = {};
         questions.forEach((question) => {
           const note = String(question.answerNote || "").trim();
           if (note) answerNotesMap[question.id] = note;
         });
-        if (Object.keys(answerNotesMap).length > 0) {
-          await addDoc(collection(db, "savelists"), {
-            ownerId: auth.currentUser.uid,
-            ownerName: profile.name || profile.username || "Admin",
-            ownerRole: profile.role,
-            ownerClassId: "",
-            ownerClassName: "",
-            title: `${QUIZ_KEY_PREFIX}${quizRef.id}`,
-            bodyHtml: JSON.stringify(answerNotesMap),
-            images: [],
-            createdAt: serverTimestamp(),
+        const hasAnswerNotes = Object.keys(answerNotesMap).length > 0;
+
+        if (editingQuizId) {
+          const targetQuizId = editingQuizId;
+          await updateDoc(doc(db, "quizzes", targetQuizId), {
+            ...quizPayload,
             updatedAt: serverTimestamp()
           });
+          const existingKeyDocId = data.answerKeys?.[targetQuizId]?.docId;
+          if (existingKeyDocId && hasAnswerNotes) {
+            await updateDoc(doc(db, "savelists", existingKeyDocId), {
+              bodyHtml: JSON.stringify(answerNotesMap),
+              updatedAt: serverTimestamp()
+            });
+          } else if (existingKeyDocId && !hasAnswerNotes) {
+            await deleteDoc(doc(db, "savelists", existingKeyDocId));
+          } else if (!existingKeyDocId && hasAnswerNotes) {
+            await addDoc(collection(db, "savelists"), {
+              ownerId: auth.currentUser.uid,
+              ownerName: profile.name || profile.username || "Admin",
+              ownerRole: profile.role,
+              ownerClassId: "",
+              ownerClassName: "",
+              title: `${QUIZ_KEY_PREFIX}${targetQuizId}`,
+              bodyHtml: JSON.stringify(answerNotesMap),
+              images: [],
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp()
+            });
+          }
+          await writeLog(isPrivate ? "Updated private quiz" : "Updated & published quiz", targetQuizId, title);
+          els.createMessage.className = "message ok";
+          els.createMessage.textContent = isPrivate
+            ? "Private quiz updated."
+            : "Quiz updated and published to students.";
+          editingQuizId = null;
+          updateEditQuizUi();
+        } else {
+          const quizRef = await addDoc(collection(db, "quizzes"), {
+            ...quizPayload,
+            createdBy: auth.currentUser.uid,
+            createdByName: profile.name || profile.username || "Admin",
+            createdAt: serverTimestamp()
+          });
+          await writeLog(isPrivate ? "Saved private quiz" : "Published quiz", quizRef.id, title);
+          if (hasAnswerNotes) {
+            await addDoc(collection(db, "savelists"), {
+              ownerId: auth.currentUser.uid,
+              ownerName: profile.name || profile.username || "Admin",
+              ownerRole: profile.role,
+              ownerClassId: "",
+              ownerClassName: "",
+              title: `${QUIZ_KEY_PREFIX}${quizRef.id}`,
+              bodyHtml: JSON.stringify(answerNotesMap),
+              images: [],
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp()
+            });
+          }
+          els.createMessage.className = "message ok";
+          els.createMessage.textContent = isPrivate
+            ? "Private quiz saved. Students cannot see it until you release it."
+            : "Quiz published.";
         }
-        els.createMessage.className = "message ok";
-        els.createMessage.textContent = isPrivate
-          ? "Private quiz saved. Students cannot see it until you release it."
-          : "Quiz published.";
         els.quizForm.reset();
         if (els.allowRetakes) els.allowRetakes.checked = true;
         if (els.allowTts) els.allowTts.checked = true;
@@ -2260,8 +2390,14 @@
 
     els.publishQuizButton.addEventListener("click", () => publishQuiz({ isPrivate: false }));
     els.savePrivateQuizButton?.addEventListener("click", () => publishQuiz({ isPrivate: true }));
+    document.getElementById("cancelEditQuizButton")?.addEventListener("click", cancelEditQuiz);
     els.refreshButton.addEventListener("click", loadEverything);
     els.adminQuizList.addEventListener("click", (event) => {
+      const editId = event.target.dataset.editQuiz;
+      if (editId) {
+        startEditQuiz(editId);
+        return;
+      }
       const toggleId = event.target.dataset.toggleQuizVisibility;
       if (toggleId) {
         toggleQuizVisibility(toggleId).catch((err) => {
