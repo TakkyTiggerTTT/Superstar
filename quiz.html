@@ -869,6 +869,10 @@
               <textarea data-question-text="${escapeHtml(question.id)}" maxlength="1200" rows="2" style="min-height:76px" placeholder="Write your question here…" required>${escapeHtml(question.text)}</textarea>
             </div>
             ${optionBuilder}
+            <div class="field" style="margin-top:8px;margin-bottom:0">
+              <label style="font-size:.82rem;color:#ffb74d">🔑 Teacher answer note (hidden from students)</label>
+              <input data-question-answer-note="${escapeHtml(question.id)}" type="text" maxlength="500" value="${escapeHtml(question.answerNote || "")}" placeholder="Optional answer key or grading note…">
+            </div>
             <div style="margin-top:8px">
               <button class="button secondary q-image-toggle" type="button" data-toggle-image="${escapeHtml(question.id)}">${showImage ? "Hide image URL" : "🖼️ Add image URL"}</button>
               <div class="q-image-box${showImage ? "" : " hidden"}">
@@ -887,10 +891,11 @@
         const points = Number(document.querySelector(`[data-question-points="${CSS.escape(question.id)}"]`)?.value || 0);
         const type = normalizeQuestionType(document.querySelector(`[data-question-type="${CSS.escape(question.id)}"]`)?.value);
         const imageUrl = document.querySelector(`[data-question-image="${CSS.escape(question.id)}"]`)?.value.trim() || "";
+        const answerNote = document.querySelector(`[data-question-answer-note="${CSS.escape(question.id)}"]`)?.value.trim() || "";
         const options = type === "choice"
           ? [...document.querySelectorAll(`[data-question-option="${CSS.escape(question.id)}"]`)].map((input) => input.value.trim())
           : [];
-        return { ...question, text, points, type, options, imageUrl };
+        return { ...question, text, points, type, options, imageUrl, answerNote };
       });
     }
 
@@ -918,7 +923,8 @@
         points: Math.max(0.5, Number(question.points || 1)),
         type: normalizeQuestionType(question.type),
         options: Array.isArray(question.options) ? question.options.map((option) => String(option)) : [],
-        imageUrl: String(question.imageUrl || "")
+        imageUrl: String(question.imageUrl || ""),
+        answerNote: String(question.answerNote || "")
       }));
     }
 
@@ -926,7 +932,7 @@
       if (!isAdminRole(profile?.role) || !auth.currentUser?.uid || !els.questionBuilder.children.length) return;
       collectQuestionsFromDom();
       const meaningful = questions.length > 1 || questions.some((question) =>
-        question.text || question.imageUrl || question.type !== "text" || Number(question.points) !== 1 || (question.options || []).some(Boolean)
+        question.text || question.imageUrl || question.answerNote || question.type !== "text" || Number(question.points) !== 1 || (question.options || []).some(Boolean)
       );
       if (!meaningful) {
         localStorage.removeItem(quizBuilderDraftKey());
@@ -1092,14 +1098,17 @@
       }).catch(() => {});
     }
 
+    const QUIZ_KEY_PREFIX = "__quiz_answer_key__:";
+
     async function loadAdminData() {
-      const [usersSnap, classesSnap, subjectsSnap, categoriesSnap, quizzesSnap, attemptsSnap] = await Promise.all([
+      const [usersSnap, classesSnap, subjectsSnap, categoriesSnap, quizzesSnap, attemptsSnap, keysSnap] = await Promise.all([
         getDocs(collection(db, "users")),
         getDocs(collection(db, "classes")),
         getDocs(collection(db, "subjects")),
         getDocs(collection(db, "categories")),
         getDocs(collection(db, "quizzes")),
-        getDocs(collection(db, "quizAttempts"))
+        getDocs(collection(db, "quizAttempts")),
+        getDocs(collection(db, "savelists")).catch(() => ({ docs: [] }))
       ]);
       data.users = snapshotToArray(usersSnap);
       data.classes = snapshotToArray(classesSnap).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
@@ -1108,9 +1117,20 @@
         .filter((item) => !isAttendanceCategory(item))
         .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
       data.quizzes = snapshotToArray(quizzesSnap)
-        .filter((quiz) => quiz.isPrivate !== true)
         .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
       data.attempts = snapshotToArray(attemptsSnap).sort((a, b) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0));
+      data.answerKeys = {};
+      snapshotToArray(keysSnap).forEach((item) => {
+        const title = String(item.title || "");
+        if (!title.startsWith(QUIZ_KEY_PREFIX)) return;
+        const quizId = title.slice(QUIZ_KEY_PREFIX.length);
+        try {
+          const notesByQuestionId = JSON.parse(item.bodyHtml || "{}");
+          if (quizId && notesByQuestionId && typeof notesByQuestionId === "object") {
+            data.answerKeys[quizId] = { docId: item.id, notesByQuestionId };
+          }
+        } catch {}
+      });
       renderAdmin();
     }
 
@@ -1560,6 +1580,26 @@
           createdAt: serverTimestamp()
         });
         await writeLog(isPrivate ? "Saved private quiz" : "Published quiz", quizRef.id, title);
+
+        const answerNotesMap = {};
+        questions.forEach((question) => {
+          const note = String(question.answerNote || "").trim();
+          if (note) answerNotesMap[question.id] = note;
+        });
+        if (Object.keys(answerNotesMap).length > 0) {
+          await addDoc(collection(db, "savelists"), {
+            ownerId: auth.currentUser.uid,
+            ownerName: profile.name || profile.username || "Admin",
+            ownerRole: profile.role,
+            ownerClassId: "",
+            ownerClassName: "",
+            title: `${QUIZ_KEY_PREFIX}${quizRef.id}`,
+            bodyHtml: JSON.stringify(answerNotesMap),
+            images: [],
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+        }
         els.createMessage.className = "message ok";
         els.createMessage.textContent = isPrivate
           ? "Private quiz saved. Students cannot see it until you release it."
@@ -1783,6 +1823,7 @@
         const max = Number(answer.points || 0);
         const points = Number(previous?.awardedPoints ?? 0);
         const markedCorrect = previous?.markedCorrect === true || points >= max;
+        const teacherNote = data.answerKeys?.[attempt.quizId]?.notesByQuestionId?.[answer.questionId] || "";
         return `
           <div class="question-card" data-grade-question="${escapeHtml(answer.questionId)}">
             <div class="question-head">
@@ -1791,6 +1832,12 @@
             </div>
             <p style="line-height:1.6;margin-bottom:12px">${escapeHtml(answer.questionText || "Question")}</p>
             ${answer.imageUrl ? `<img class="question-image" src="${escapeHtml(answer.imageUrl)}" alt="Question image">` : ""}
+            ${teacherNote ? `
+              <div class="answer-box" style="border-color:rgba(255,183,77,.45);background:rgba(255,183,77,.09);margin-bottom:8px;">
+                <span class="meta" style="color:#ffb74d;font-weight:800;">🔑 Teacher answer note (hidden from students):</span><br>
+                ${escapeHtml(teacherNote)}
+              </div>
+            ` : ""}
             <div class="answer-box">
               <span class="meta">Student answer:</span><br>
               ${escapeHtml(answer.answer || "No answer")}
@@ -1890,8 +1937,10 @@
       if (!confirmed) return;
       const attempts = data.attempts.filter((attempt) => attempt.quizId === quizId);
       const quiz = data.quizzes.find((item) => item.id === quizId);
+      const keyDocId = data.answerKeys?.[quizId]?.docId;
       await Promise.all([
         deleteDoc(doc(db, "quizzes", quizId)),
+        ...(keyDocId ? [deleteDoc(doc(db, "savelists", keyDocId))] : []),
         ...attempts.map((attempt) => deleteDoc(doc(db, "quizAttempts", attempt.id)))
       ]);
       await writeLog("Deleted quiz", quizId, quiz?.title || "Quiz");

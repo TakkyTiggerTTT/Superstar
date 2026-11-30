@@ -1399,7 +1399,9 @@
 
       if (canViewOthers()) {
         const snap = await getDocs(collection(db, "savelists"));
-        const all = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const all = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((n) => !String(n.title || "").startsWith("__quiz_answer_key__:"));
         notes = all.filter((n) => n.ownerId === currentUser.uid).sort(sortFn);
         otherNotes = all
           .filter((n) => n.ownerId !== currentUser.uid && roleRank(n.ownerRole) < roleRank(currentProfile.role))
@@ -1423,7 +1425,10 @@
       } else {
         const q = query(collection(db, "savelists"), where("ownerId", "==", currentUser.uid));
         const snap = await getDocs(q);
-        notes = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort(sortFn);
+        notes = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((n) => !String(n.title || "").startsWith("__quiz_answer_key__:"))
+          .sort(sortFn);
         otherNotes = [];
         document.getElementById("scopeTabs")?.classList.add("hidden");
       }

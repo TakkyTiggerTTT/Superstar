@@ -261,7 +261,7 @@
       const announcements = data.announcements.filter((ann) => visibleAnnouncement(ann) && audienceMatches(ann, student, "selected"));
       const quizzes = data.quizzes.filter((quiz) => audienceMatches(quiz, student, "selected"));
       const events = data.events.filter((event) => audienceMatches(event, student, "selected"));
-      const saves = data.saves.filter((save) => save.ownerId === student.id);
+      const saves = data.saves.filter((save) => save.ownerId === student.id && !String(save.title || "").startsWith("__quiz_answer_key__:"));
       const points = doneRows.reduce((sum, row) => sum + Number(row.record?.score || 0), 0);
       const max = doneRows.reduce((sum, row) => sum + Number(row.category?.maxScore || 0), 0);
       const percent = max ? points / max * 100 : 0;

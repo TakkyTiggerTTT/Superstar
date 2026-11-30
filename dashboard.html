@@ -1288,7 +1288,7 @@
         categories: filtered.categories,
         grades: filtered.grades,
         announcements: snapshotToArray(announcementsSnap).filter((item) => item.kind !== "notification"),
-        saves: snapshotToArray(savesSnap),
+        saves: snapshotToArray(savesSnap).filter((s) => !String(s.title || "").startsWith("__quiz_answer_key__:")),
         quizzes: snapshotToArray(quizzesSnap)
       };
     }
@@ -1322,7 +1322,7 @@
         categories: filtered.categories,
         grades: filtered.grades,
         announcements: [...announcementMap.values()].filter(isVisibleAnnouncement),
-        saves: snapshotToArray(savesSnap),
+        saves: snapshotToArray(savesSnap).filter((s) => !String(s.title || "").startsWith("__quiz_answer_key__:")),
         quizzes: snapshotToArray(quizzesSnap).filter((quiz) => quiz.isPrivate !== true),
         quizAttempts: snapshotToArray(quizAttemptsSnap)
       };
