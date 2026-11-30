@@ -112,6 +112,13 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
     }
+    .time-hm {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 6px;
+    }
+    .time-hm span { font-weight: 900; color: var(--muted); }
     .time-slots-wrap {
       margin-bottom: 14px;
       padding: 12px 14px;
@@ -316,19 +323,22 @@
           <input id="dateInput" type="date">
         </div>
 
-        <div class="field">
-          <label for="timeSlotSelect">Time slot (ICT)</label>
-          <select id="timeSlotSelect"></select>
-        </div>
-
         <div class="time-range-grid">
           <div class="field">
-            <label for="startTimeInput">Start time (ICT)</label>
-            <input id="startTimeInput" type="time">
+            <label for="startHour">Class start time (ICT)</label>
+            <div class="time-hm">
+              <select id="startHour" aria-label="Start hour"></select>
+              <span>:</span>
+              <select id="startMinute" aria-label="Start minute"></select>
+            </div>
           </div>
           <div class="field">
-            <label for="endTimeInput">End time (ICT)</label>
-            <input id="endTimeInput" type="time">
+            <label for="endHour">Class end time (ICT)</label>
+            <div class="time-hm">
+              <select id="endHour" aria-label="End hour"></select>
+              <span>:</span>
+              <select id="endMinute" aria-label="End minute"></select>
+            </div>
           </div>
         </div>
 
@@ -413,7 +423,6 @@
 
     const $ = (id) => document.getElementById(id);
     const TIME_SLOTS_KEY = "superstar.attendanceTimeSlots";
-    const DEFAULT_TIME_SLOTS = ["15:10-16:00", "16:10-17:00"];
 
     let me = null;
     let timeSlots = [];
@@ -443,12 +452,45 @@
       return s.docs.map((d) => ({ id: d.id, ...d.data() }));
     }
 
-    function addMinutes(hhmm, deltaMinutes) {
-      const [h, m] = String(hhmm || "08:00").split(":").map(Number);
-      const total = Math.max(0, Math.min(23 * 60 + 59, (Number.isFinite(h) ? h : 8) * 60 + (Number.isFinite(m) ? m : 0) + deltaMinutes));
-      const hh = String(Math.floor(total / 60)).padStart(2, "0");
-      const mm = String(total % 60).padStart(2, "0");
-      return `${hh}:${mm}`;
+    function populateTimeSelects() {
+      const hourOpts = ['<option value="">HH</option>']
+        .concat(Array.from({ length: 24 }, (_, h) => {
+          const v = String(h).padStart(2, "0");
+          return `<option value="${v}">${v}</option>`;
+        }))
+        .join("");
+      const minOpts = ['<option value="">MM</option>']
+        .concat(Array.from({ length: 60 }, (_, m) => {
+          const v = String(m).padStart(2, "0");
+          return `<option value="${v}">${v}</option>`;
+        }))
+        .join("");
+      ["startHour", "endHour"].forEach((id) => { $(id).innerHTML = hourOpts; });
+      ["startMinute", "endMinute"].forEach((id) => { $(id).innerHTML = minOpts; });
+    }
+
+    function getStartTime() {
+      const h = $("startHour")?.value || "";
+      const m = $("startMinute")?.value || "";
+      return h && m ? `${h}:${m}` : "";
+    }
+
+    function getEndTime() {
+      const h = $("endHour")?.value || "";
+      const m = $("endMinute")?.value || "";
+      return h && m ? `${h}:${m}` : "";
+    }
+
+    function setStartTime(hhmm) {
+      const [h = "", m = ""] = String(hhmm || "").split(":");
+      if ($("startHour")) $("startHour").value = h;
+      if ($("startMinute")) $("startMinute").value = m;
+    }
+
+    function setEndTime(hhmm) {
+      const [h = "", m = ""] = String(hhmm || "").split(":");
+      if ($("endHour")) $("endHour").value = h;
+      if ($("endMinute")) $("endMinute").value = m;
     }
 
     function isValidSlot(slot) {
@@ -461,11 +503,10 @@
       try {
         const raw = JSON.parse(localStorage.getItem(TIME_SLOTS_KEY) || "null");
         if (Array.isArray(raw)) {
-          const valid = [...new Set(raw.filter(isValidSlot))];
-          if (valid.length) return valid;
+          return [...new Set(raw.filter(isValidSlot))];
         }
       } catch {}
-      return [...DEFAULT_TIME_SLOTS];
+      return [];
     }
 
     function saveLocalSlots(slots) {
@@ -475,11 +516,11 @@
     }
 
     function currentSlot() {
-      const startTime = String($("startTimeInput")?.value || "").trim();
-      const endTime = String($("endTimeInput")?.value || "").trim();
+      const startTime = getStartTime();
+      const endTime = getEndTime();
       const valid = Boolean(startTime && endTime && endTime > startTime);
       const slotKey = valid ? `${startTime}-${endTime}` : "";
-      const label = valid ? `${startTime} - ${endTime}` : "Invalid time range";
+      const label = valid ? `${startTime} - ${endTime}` : "Choose start & end time";
       return { startTime, endTime, valid, slotKey, label };
     }
 
@@ -621,18 +662,6 @@
 
     function renderTimeSlots() {
       const activeKey = currentSlot().slotKey;
-      const select = $("timeSlotSelect");
-      if (select) {
-        select.innerHTML =
-          timeSlots
-            .map((slot) => {
-              const [start, end] = slot.split("-");
-              return `<option value="${esc(slot)}">${esc(start)} - ${esc(end)} ICT</option>`;
-            })
-            .join("") + '<option value="__custom__">Custom time…</option>';
-        select.value = timeSlots.includes(activeKey) ? activeKey : "__custom__";
-      }
-
       const bar = $("timeSlotsBar");
       if (!bar) return;
       if (!timeSlots.length) {
@@ -655,8 +684,8 @@
       bar.querySelectorAll("[data-select-slot]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const [start, end] = btn.dataset.selectSlot.split("-");
-          $("startTimeInput").value = start;
-          $("endTimeInput").value = end;
+          setStartTime(start);
+          setEndTime(end);
           renderTimeSlots();
           renderClass();
         });
@@ -1055,17 +1084,13 @@
         $("attendanceList").innerHTML = '<div class="empty">Select a subject with an Attendance subcategory.</div>';
         return;
       }
-      if (!slot.valid) {
-        $("attendanceList").innerHTML = '<div class="empty">Choose a valid Start time and End time (End time must be after Start time).</div>';
-        return;
-      }
       if (!students.length) {
         $("attendanceList").innerHTML = '<div class="empty">No students in this class.</div>';
         return;
       }
       $("attendanceList").innerHTML = `
         <div class="take-bar">
-          <span class="time-badge">🕒 ${esc(slot.label)} ICT · ${esc(subjectName(cat?.subjectId))}</span>
+          <span class="time-badge">🕒 ${esc(slot.valid ? `${slot.label} ICT` : "Choose start & end time")} · ${esc(subjectName(cat?.subjectId))}</span>
           <button class="button secondary mini-btn" id="markAllPresentBtn" type="button">✓ Mark all Present</button>
         </div>
         <div class="table-wrap">
@@ -1362,40 +1387,19 @@
       }
     }
 
+    populateTimeSelects();
     timeSlots = readLocalSlots();
-    const initialStart = ictNowTime();
     $("dateInput").value = ictToday();
-    if (timeSlots.length > 0) {
-      const [firstStart, firstEnd] = timeSlots[0].split("-");
-      $("startTimeInput").value = firstStart;
-      $("endTimeInput").value = firstEnd;
-    } else {
-      $("startTimeInput").value = initialStart;
-      $("endTimeInput").value = addMinutes(initialStart, 50);
-    }
 
     $("refreshBtn").addEventListener("click", () => location.reload());
     $("loadClassBtn").addEventListener("click", renderClass);
     $("clearAttendanceBtn").addEventListener("click", clearAllAttendanceData);
     $("saveOwnerAttendanceWeightBtn")?.addEventListener("click", saveOwnerAttendanceWeight);
     $("saveTimeSlotBtn")?.addEventListener("click", saveCurrentTimeSlot);
-    $("timeSlotSelect")?.addEventListener("change", () => {
-      const val = $("timeSlotSelect").value;
-      if (val === "__custom__") {
-        $("startTimeInput")?.focus();
-        return;
-      }
-      const [start, end] = val.split("-");
-      if (start && end) {
-        $("startTimeInput").value = start;
-        $("endTimeInput").value = end;
-        renderTimeSlots();
-        renderClass();
-      }
-    });
     $("dateInput").addEventListener("change", renderClass);
-    $("startTimeInput").addEventListener("change", renderClass);
-    $("endTimeInput").addEventListener("change", renderClass);
+    ["startHour", "startMinute", "endHour", "endMinute"].forEach((id) => {
+      $(id)?.addEventListener("change", renderClass);
+    });
     $("classSelect").addEventListener("change", () => {
       syncSubjectOptions();
       renderClass();
