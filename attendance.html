@@ -119,6 +119,7 @@
       gap: 6px;
     }
     .time-hm span { font-weight: 900; color: var(--muted); }
+    .time-hm input { text-align: center; padding: 13px 8px; }
     .time-slots-wrap {
       margin-bottom: 14px;
       padding: 12px 14px;
@@ -327,17 +328,17 @@
           <div class="field">
             <label for="startHour">Class start time (ICT)</label>
             <div class="time-hm">
-              <select id="startHour" aria-label="Start hour"></select>
+              <input id="startHour" type="text" inputmode="numeric" maxlength="2" placeholder="HH" autocomplete="off" aria-label="Start hour">
               <span>:</span>
-              <select id="startMinute" aria-label="Start minute"></select>
+              <input id="startMinute" type="text" inputmode="numeric" maxlength="2" placeholder="MM" autocomplete="off" aria-label="Start minute">
             </div>
           </div>
           <div class="field">
             <label for="endHour">Class end time (ICT)</label>
             <div class="time-hm">
-              <select id="endHour" aria-label="End hour"></select>
+              <input id="endHour" type="text" inputmode="numeric" maxlength="2" placeholder="HH" autocomplete="off" aria-label="End hour">
               <span>:</span>
-              <select id="endMinute" aria-label="End minute"></select>
+              <input id="endMinute" type="text" inputmode="numeric" maxlength="2" placeholder="MM" autocomplete="off" aria-label="End minute">
             </div>
           </div>
         </div>
@@ -452,32 +453,54 @@
       return s.docs.map((d) => ({ id: d.id, ...d.data() }));
     }
 
-    function populateTimeSelects() {
-      const hourOpts = ['<option value="">HH</option>']
-        .concat(Array.from({ length: 24 }, (_, h) => {
-          const v = String(h).padStart(2, "0");
-          return `<option value="${v}">${v}</option>`;
-        }))
-        .join("");
-      const minOpts = ['<option value="">MM</option>']
-        .concat(Array.from({ length: 60 }, (_, m) => {
-          const v = String(m).padStart(2, "0");
-          return `<option value="${v}">${v}</option>`;
-        }))
-        .join("");
-      ["startHour", "endHour"].forEach((id) => { $(id).innerHTML = hourOpts; });
-      ["startMinute", "endMinute"].forEach((id) => { $(id).innerHTML = minOpts; });
+    function normalizePart(raw, max) {
+      const digits = String(raw || "").replace(/\D/g, "").slice(0, 2);
+      if (!digits) return "";
+      const num = Math.min(max, Math.max(0, Number(digits)));
+      return String(num).padStart(2, "0");
+    }
+
+    function setupTimeInput(el, max, nextEl) {
+      if (!el) return;
+      el.addEventListener("keydown", (event) => {
+        if (event.key === ":" && nextEl) {
+          event.preventDefault();
+          if (el.value.length === 1) el.value = normalizePart(el.value, max);
+          nextEl.focus();
+          nextEl.select();
+        }
+      });
+      el.addEventListener("input", () => {
+        const digits = el.value.replace(/\D/g, "").slice(0, 2);
+        if (digits) {
+          const num = Number(digits);
+          el.value = num > max ? String(max) : digits;
+        } else {
+          el.value = "";
+        }
+        renderClass();
+        if (el.value.length === 2 && nextEl) {
+          nextEl.focus();
+          nextEl.select();
+        }
+      });
+      el.addEventListener("blur", () => {
+        if (el.value) {
+          el.value = normalizePart(el.value, max);
+          renderClass();
+        }
+      });
     }
 
     function getStartTime() {
-      const h = $("startHour")?.value || "";
-      const m = $("startMinute")?.value || "";
+      const h = normalizePart($("startHour")?.value, 23);
+      const m = normalizePart($("startMinute")?.value, 59);
       return h && m ? `${h}:${m}` : "";
     }
 
     function getEndTime() {
-      const h = $("endHour")?.value || "";
-      const m = $("endMinute")?.value || "";
+      const h = normalizePart($("endHour")?.value, 23);
+      const m = normalizePart($("endMinute")?.value, 59);
       return h && m ? `${h}:${m}` : "";
     }
 
@@ -1387,9 +1410,13 @@
       }
     }
 
-    populateTimeSelects();
     timeSlots = readLocalSlots();
     $("dateInput").value = ictToday();
+
+    setupTimeInput($("startHour"), 23, $("startMinute"));
+    setupTimeInput($("startMinute"), 59, $("endHour"));
+    setupTimeInput($("endHour"), 23, $("endMinute"));
+    setupTimeInput($("endMinute"), 59, null);
 
     $("refreshBtn").addEventListener("click", () => location.reload());
     $("loadClassBtn").addEventListener("click", renderClass);
@@ -1397,9 +1424,6 @@
     $("saveOwnerAttendanceWeightBtn")?.addEventListener("click", saveOwnerAttendanceWeight);
     $("saveTimeSlotBtn")?.addEventListener("click", saveCurrentTimeSlot);
     $("dateInput").addEventListener("change", renderClass);
-    ["startHour", "startMinute", "endHour", "endMinute"].forEach((id) => {
-      $(id)?.addEventListener("change", renderClass);
-    });
     $("classSelect").addEventListener("change", () => {
       syncSubjectOptions();
       renderClass();
