@@ -442,7 +442,10 @@
               <button class="button secondary" type="button" data-quick-add="choice">🔘 + Multiple Choice</button>
               <button class="button secondary" type="button" data-quick-add="truefalse">✓✗ + True / False</button>
             </div>
-            <button class="button accent full" id="publishQuizButton" type="button">Publish quiz</button>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;">
+              <button class="button secondary full" id="savePrivateQuizButton" type="button">🔒 Save as private</button>
+              <button class="button accent full" id="publishQuizButton" type="button">Publish quiz</button>
+            </div>
           </section>
         </div>
       </section>
@@ -451,8 +454,8 @@
         <section class="panel">
           <div class="item-head">
             <div>
-              <h2>Published quizzes</h2>
-              <p class="note">Delete quizzes from here. This also removes all attempts for that quiz.</p>
+              <h2>Quizzes</h2>
+              <p class="note">Release private quizzes to students when ready, hide live quizzes, or delete quizzes (removing all attempts).</p>
             </div>
           </div>
           <div class="list" id="adminQuizList"></div>
@@ -598,6 +601,7 @@
       createMessage: document.getElementById("createMessage"),
       addQuestionButton: document.getElementById("addQuestionButton"),
       questionBuilder: document.getElementById("questionBuilder"),
+      savePrivateQuizButton: document.getElementById("savePrivateQuizButton"),
       publishQuizButton: document.getElementById("publishQuizButton"),
       adminQuizList: document.getElementById("adminQuizList"),
       attemptTable: document.getElementById("attemptTable"),
@@ -1103,7 +1107,9 @@
       data.categories = snapshotToArray(categoriesSnap)
         .filter((item) => !isAttendanceCategory(item))
         .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-      data.quizzes = snapshotToArray(quizzesSnap).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      data.quizzes = snapshotToArray(quizzesSnap)
+        .filter((quiz) => quiz.isPrivate !== true)
+        .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
       data.attempts = snapshotToArray(attemptsSnap).sort((a, b) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0));
       renderAdmin();
     }
@@ -1117,7 +1123,9 @@
       ]);
       data.subjects = snapshotToArray(subjectsSnap);
       data.categories = snapshotToArray(categoriesSnap).filter((item) => !isAttendanceCategory(item));
-      data.quizzes = snapshotToArray(quizzesSnap).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      data.quizzes = snapshotToArray(quizzesSnap)
+        .filter((quiz) => quiz.isPrivate !== true)
+        .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
       data.attempts = snapshotToArray(attemptsSnap).sort((a, b) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0));
       renderStudent();
       const activeDraftQuizId = localStorage.getItem(activeQuizDraftKey());
@@ -1171,11 +1179,19 @@
           <article class="item">
             <div class="item-head">
               <div>
-                <h3>${escapeHtml(quiz.title)}</h3>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <h3>${escapeHtml(quiz.title)}</h3>
+                  ${quiz.isPrivate === true ? `<span class="pill forced">🔒 Private</span>` : `<span class="pill graded">Live</span>`}
+                </div>
                 <div class="meta">${curriculum ? `${escapeHtml(curriculum)} · ` : ""}${escapeHtml(subject)} → ${escapeHtml(category)} · ${quiz.questionCount || (quiz.questions || []).length} questions · Quiz total ${quiz.totalPoints || pointsTotal(quiz)} points · Subcategory total ${escapeHtml(getCategory(quiz.categoryId)?.maxScore || "not set")} · ${attempts.length} attempts · ${quiz.allowRetakes === false ? "Retakes off" : "Retakes on"} · TTS ${quizAllowsTts(quiz) ? "on" : "off"}${quiz.timeLimitMinutes ? ` · Timer ${quiz.timeLimitMinutes} min` : ""}</div>
                 <div class="meta">Recipients: ${escapeHtml((quiz.recipientNames || []).join(", ") || "Selected students")}</div>
               </div>
-              <button class="button danger" data-delete-quiz="${escapeHtml(quiz.id)}" type="button">Delete</button>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                ${quiz.isPrivate === true
+                  ? `<button class="button accent" data-toggle-quiz-visibility="${escapeHtml(quiz.id)}" type="button">Release to students</button>`
+                  : `<button class="button secondary" data-toggle-quiz-visibility="${escapeHtml(quiz.id)}" type="button">Make private</button>`}
+                <button class="button danger" data-delete-quiz="${escapeHtml(quiz.id)}" type="button">Delete</button>
+              </div>
             </div>
           </article>
         `;
@@ -1464,7 +1480,7 @@
       }).join("");
     }
 
-    async function publishQuiz() {
+    async function publishQuiz({ isPrivate = false } = {}) {
       collectQuestionsFromDom();
       els.createMessage.className = "message";
       els.createMessage.textContent = "";
@@ -1503,6 +1519,7 @@
       }
 
       els.publishQuizButton.disabled = true;
+      if (els.savePrivateQuizButton) els.savePrivateQuizButton.disabled = true;
       try {
         const safeQuestions = questions.map((question, index) => {
           const type = normalizeQuestionType(question.type);
@@ -1534,15 +1551,19 @@
           totalPoints,
           classIds,
           classNames: classIds.map((id) => getClass(id)?.name || id),
-          recipientIds: recipients.map((student) => student.id),
+          isPrivate: Boolean(isPrivate),
+          savedRecipientIds: recipients.map((student) => student.id),
+          recipientIds: isPrivate ? [] : recipients.map((student) => student.id),
           recipientNames: recipients.map((student) => student.name || student.username || student.email),
           createdBy: auth.currentUser.uid,
           createdByName: profile.name || profile.username || "Admin",
           createdAt: serverTimestamp()
         });
-        await writeLog("Published quiz", quizRef.id, title);
+        await writeLog(isPrivate ? "Saved private quiz" : "Published quiz", quizRef.id, title);
         els.createMessage.className = "message ok";
-        els.createMessage.textContent = "Quiz published.";
+        els.createMessage.textContent = isPrivate
+          ? "Private quiz saved. Students cannot see it until you release it."
+          : "Quiz published.";
         els.quizForm.reset();
         if (els.allowRetakes) els.allowRetakes.checked = true;
         if (els.allowTts) els.allowTts.checked = true;
@@ -1558,7 +1579,36 @@
         els.createMessage.textContent = error.message || "Could not publish quiz.";
       } finally {
         els.publishQuizButton.disabled = false;
+        if (els.savePrivateQuizButton) els.savePrivateQuizButton.disabled = false;
       }
+    }
+
+    async function toggleQuizVisibility(quizId) {
+      const quiz = data.quizzes.find((item) => item.id === quizId);
+      if (!quiz) return;
+      if (quiz.isPrivate === true) {
+        const releaseIds = Array.isArray(quiz.savedRecipientIds) && quiz.savedRecipientIds.length
+          ? quiz.savedRecipientIds
+          : (quiz.recipientIds || []);
+        await updateDoc(doc(db, "quizzes", quizId), {
+          isPrivate: false,
+          recipientIds: releaseIds,
+          savedRecipientIds: releaseIds,
+          releasedAt: serverTimestamp()
+        });
+        await writeLog("Released quiz to students", quizId, quiz.title || "Quiz");
+      } else {
+        const savedIds = Array.isArray(quiz.recipientIds) && quiz.recipientIds.length
+          ? quiz.recipientIds
+          : (quiz.savedRecipientIds || []);
+        await updateDoc(doc(db, "quizzes", quizId), {
+          isPrivate: true,
+          savedRecipientIds: savedIds,
+          recipientIds: []
+        });
+        await writeLog("Made quiz private", quizId, quiz.title || "Quiz");
+      }
+      await loadAdminData();
     }
 
     function startQuiz(quizId, options = {}) {
@@ -1988,9 +2038,18 @@
     });
     setTtsSettings(loadTtsSettings());
 
-    els.publishQuizButton.addEventListener("click", publishQuiz);
+    els.publishQuizButton.addEventListener("click", () => publishQuiz({ isPrivate: false }));
+    els.savePrivateQuizButton?.addEventListener("click", () => publishQuiz({ isPrivate: true }));
     els.refreshButton.addEventListener("click", loadEverything);
     els.adminQuizList.addEventListener("click", (event) => {
+      const toggleId = event.target.dataset.toggleQuizVisibility;
+      if (toggleId) {
+        toggleQuizVisibility(toggleId).catch((err) => {
+          console.error(err);
+          alert(err?.message || "Could not update quiz visibility.");
+        });
+        return;
+      }
       const id = event.target.dataset.deleteQuiz;
       if (id) deleteQuiz(id);
     });

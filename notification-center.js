@@ -116,7 +116,7 @@ export async function loadNotificationItems(db, profile) {
         attempt.reset !== true
     );
 
-    snapshotToArray(quizzesSnap).forEach((quiz) => {
+    snapshotToArray(quizzesSnap).filter((quiz) => quiz.isPrivate !== true).forEach((quiz) => {
       const submitted = activeAttempts.some((attempt) => attempt.quizId === quiz.id);
       if (!submitted) {
         items.push({

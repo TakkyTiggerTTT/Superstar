@@ -1323,7 +1323,7 @@
         grades: filtered.grades,
         announcements: [...announcementMap.values()].filter(isVisibleAnnouncement),
         saves: snapshotToArray(savesSnap),
-        quizzes: snapshotToArray(quizzesSnap),
+        quizzes: snapshotToArray(quizzesSnap).filter((quiz) => quiz.isPrivate !== true),
         quizAttempts: snapshotToArray(quizAttemptsSnap)
       };
     }
