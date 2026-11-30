@@ -156,7 +156,7 @@
     .label-chip.homework { background: #ffb74d; color:#261600; }
     .label-chip.holiday { background: #79e8ad; color:#052315; }
     .label-chip.activity { background: #c45ab3; color:#fff; }
-    .label-chip.deadline { background: #cbd6ff; color:#101936; }
+    .label-chip.deadline { background: #ff945c; color: #2b1100; }
 
 
     .checkbox-row {
@@ -247,6 +247,11 @@
     }
     .filter-bar input { flex: 1 1 200px; }
     .filter-bar select { flex: 0 1 180px; }
+    .admin-panel {
+      margin-top: 22px;
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+    }
     .two-col {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -415,6 +420,7 @@
           <select id="classFilter" class="hidden">
             <option value="">All classes</option>
           </select>
+          <button class="button secondary-button hidden" id="clearFiltersBtn" type="button" style="padding:0 14px;">Clear</button>
         </div>
         <div class="weekday-grid" aria-hidden="true">
           <div class="weekday">Sun</div><div class="weekday">Mon</div><div class="weekday">Tue</div><div class="weekday">Wed</div><div class="weekday">Thu</div><div class="weekday">Fri</div><div class="weekday">Sat</div>
@@ -488,7 +494,6 @@
             <button class="button secondary-button hidden" type="button" id="cancelEditButton">Cancel edit</button>
             <div class="form-message" id="formMessage" aria-live="polite"></div>
           </form>
-          <hr style="margin:22px 0;border:0;border-top:1px solid rgba(255,255,255,.13);">
         </section>
       </aside>
     </div>
@@ -581,7 +586,8 @@
     }
 
     function formatDate(key) {
-      const date = dateFromKey(key);
+      const [year, month, day] = String(key).split("-").map(Number);
+      const date = new Date(Date.UTC(year || 2000, (month || 1) - 1, day || 1, 12, 0, 0));
       return date.toLocaleDateString("en-GB", {
         weekday: "long",
         year: "numeric",
@@ -720,8 +726,12 @@
         classFilterEl.value = currentFilter;
         classFilterEl.classList.remove("hidden");
       }
+      const previousClass = els.scheduleClass.value;
       fillSelect(els.scheduleClass, [{ id: "__all__", name: "All students" }, ...data.classes], "Select class / grade");
-      els.scheduleDate.value = selectedDate;
+      if ([...els.scheduleClass.options].some((option) => option.value === previousClass)) {
+        els.scheduleClass.value = previousClass;
+      }
+      if (!editingId) els.scheduleDate.value = selectedDate;
       updateSubjectOptions();
     }
 
@@ -802,11 +812,19 @@
       const q = (document.getElementById("calendarSearch")?.value || "").trim().toLowerCase();
       const label = document.getElementById("labelFilter")?.value || "";
       const classId = isStaff() ? (document.getElementById("classFilter")?.value || "") : "";
+      const clearBtn = document.getElementById("clearFiltersBtn");
+      if (clearBtn) clearBtn.classList.toggle("hidden", !q && !label && !classId);
       return data.entries.filter((entry) => {
         if (label && entryLabelText(entry) !== label) return false;
-        if (classId && entry.classId !== classId) return false;
+        if (classId) {
+          if (classId === "__all__") {
+            if (entry.classId !== "__all__" && entry.isEveryone !== true) return false;
+          } else if (entry.classId !== classId) {
+            return false;
+          }
+        }
         if (q) {
-          const hay = `${calendarTitle(entry)} ${scheduleLabel(entry)} ${className(entry.classId)} ${entry.notes || ""}`.toLowerCase();
+          const hay = `${calendarTitle(entry)} ${scheduleLabel(entry)} ${className(entry.classId)} ${entry.note || ""}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -831,16 +849,18 @@
       }
       list.innerHTML = upcoming.map((entry) => `
         <button class="upcoming-item" type="button" data-jump-date="${escapeHtml(entry.date)}">
+          <span class="label-chip ${escapeHtml(labelClass(entry))}" style="margin:0 0 2px;">${escapeHtml(entryLabelText(entry))}</span>
           <span class="upcoming-date">${escapeHtml(formatDate(entry.date))}</span>
           <span class="upcoming-title">${escapeHtml(calendarTitle(entry))}</span>
-          <span class="upcoming-meta">${escapeHtml(entryLabelText(entry))} · ${escapeHtml(className(entry.classId))}</span>
+          <span class="upcoming-meta">${escapeHtml(className(entry.classId))}</span>
         </button>
       `).join("");
       list.querySelectorAll("[data-jump-date]").forEach((btn) => {
         btn.addEventListener("click", () => {
           selectedDate = btn.dataset.jumpDate;
           const d = dateFromKey(selectedDate);
-          monthCursor = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+          monthCursor = new Date(d.getFullYear(), d.getMonth(), 1);
+          if (!editingId) els.scheduleDate.value = selectedDate;
           renderAll();
         });
       });
@@ -905,6 +925,21 @@
       }
     });
 
+    const clearFiltersBtn = document.getElementById("clearFiltersBtn");
+    if (clearFiltersBtn) {
+      clearFiltersBtn.addEventListener("click", () => {
+        const searchEl = document.getElementById("calendarSearch");
+        const labelEl = document.getElementById("labelFilter");
+        const classEl = document.getElementById("classFilter");
+        if (searchEl) searchEl.value = "";
+        if (labelEl) labelEl.value = "";
+        if (classEl) classEl.value = "";
+        renderCalendar();
+        renderSelectedDate();
+        renderUpcoming();
+      });
+    }
+
     function resetForm() {
       editingId = null;
       els.formTitle.textContent = "Add calendar day";
@@ -946,6 +981,8 @@
       els.formMessage.className = "form-message success-text";
       renderCalendar();
       renderSelectedDate();
+      els.adminPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      els.scheduleTitle.focus();
     }
 
     async function deleteEntry(entryId) {
