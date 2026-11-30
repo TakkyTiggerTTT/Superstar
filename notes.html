@@ -1335,7 +1335,7 @@
       document.getElementById("previewNoteBtn")?.classList.add("hidden");
       els.pinNoteBtn.classList.add("hidden");
       els.saveNoteBtn.classList.add("hidden");
-      els.deleteNoteBtn.classList.add("hidden");
+      els.deleteNoteBtn.classList.toggle("hidden", !canViewOthers());
       setPreview(true);
       setStatus(`Read-only · ${formatShortDate(note.updatedAt || note.createdAt)}`);
       renderNotesList();
@@ -1532,6 +1532,38 @@
     }
 
     async function deleteActiveNote() {
+      if (viewingOtherNote && viewingOtherNote.id !== "__empty__") {
+        if (!canViewOthers()) return;
+        const target = viewingOtherNote;
+        if (!confirm(`Delete ${target.ownerName || "this user"}'s note "${target.title || "Untitled note"}" permanently?`)) return;
+        els.deleteNoteBtn.disabled = true;
+        try {
+          await deleteDoc(doc(db, "savelists", target.id));
+          await loadNotes();
+          if (otherNotes.length) {
+            await openOtherNote(otherNotes[0].id);
+          } else {
+            viewingOtherNote = { id: "__empty__" };
+            currentHistory = [];
+            els.noteTitle.value = "No notes available";
+            els.noteBody.innerHTML = "";
+            hasInk = false;
+            document.getElementById("readonlyBanner")?.classList.add("hidden");
+            document.getElementById("historyNoteBtn")?.classList.add("hidden");
+            els.deleteNoteBtn.classList.add("hidden");
+            setPreview(true);
+            renderNotesList();
+          }
+          setStatus("Deleted", "success");
+        } catch (err) {
+          console.error(err);
+          setStatus(err?.message || "Could not delete note.", "error");
+        } finally {
+          els.deleteNoteBtn.disabled = false;
+        }
+        return;
+      }
+
       if (!activeNoteId) return;
       if (!confirm("Delete this note permanently?")) return;
       els.deleteNoteBtn.disabled = true;
