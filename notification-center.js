@@ -108,11 +108,17 @@ export async function loadNotificationItems(db, profile) {
       getDocs(query(collection(db, "events"), where("recipientIds", "array-contains", profile.id)))
     ]);
     const attempts = snapshotToArray(attemptsSnap);
-    const activeAttempts = attempts.filter((attempt) => attempt.status !== "force_retake" && attempt.forcedRetake !== true);
+    const activeAttempts = attempts.filter(
+      (attempt) =>
+        attempt.status !== "force_retake" &&
+        attempt.status !== "reset" &&
+        attempt.forcedRetake !== true &&
+        attempt.reset !== true
+    );
 
     snapshotToArray(quizzesSnap).forEach((quiz) => {
       const submitted = activeAttempts.some((attempt) => attempt.quizId === quiz.id);
-      if (quiz.allowRetakes !== false || !submitted) {
+      if (!submitted) {
         items.push({
           id: `quiz:${quiz.id}`,
           type: "Quiz",

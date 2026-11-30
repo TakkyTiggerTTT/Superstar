@@ -1298,11 +1298,18 @@
       const submitted = visibleAttempts.filter((attempt) => attempt.status === "submitted");
       const graded = visibleAttempts.filter((attempt) => attempt.status === "graded");
       const earnedPoints = graded.reduce((sum, attempt) => sum + Number(attempt.score || 0), 0);
-      els.studentAvailableCount.textContent = String(available.length);
+      const todoQuizzes = available.filter(
+        (quiz) => !visibleAttempts.some((attempt) => attempt.quizId === quiz.id)
+      );
+      els.studentAvailableCount.textContent = String(todoQuizzes.length);
       els.studentSubmittedCount.textContent = String(submitted.length);
       els.studentGradedCount.textContent = String(graded.length);
       els.studentPointCount.textContent = earnedPoints.toFixed(1).replace(/\.0$/, "");
-      els.availableHeading.textContent = `You have ${available.length} quiz${available.length === 1 ? "" : "zes"} available.`;
+      els.availableHeading.textContent = todoQuizzes.length > 0
+        ? `You have ${todoQuizzes.length} quiz${todoQuizzes.length === 1 ? "" : "zes"} to do.`
+        : available.length > 0
+          ? "All quizzes finished (optional retakes available below)."
+          : "All quizzes finished.";
       renderStudentQuizzes(available);
       renderStudentAttempts();
     }

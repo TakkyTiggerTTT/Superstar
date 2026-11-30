@@ -1289,12 +1289,13 @@
         grades: filtered.grades,
         announcements: snapshotToArray(announcementsSnap).filter((item) => item.kind !== "notification"),
         saves: snapshotToArray(savesSnap),
-        quizzes: snapshotToArray(quizzesSnap)
+        quizzes: snapshotToArray(quizzesSnap),
+        quizAttempts: snapshotToArray(quizAttemptsSnap)
       };
     }
 
     async function loadStudentData(userId) {
-      const [classesSnap, subjectsSnap, categoriesSnap, gradesSnap, announcementsSnap, everyoneAnnouncementsSnap, savesSnap, quizzesSnap] =
+      const [classesSnap, subjectsSnap, categoriesSnap, gradesSnap, announcementsSnap, everyoneAnnouncementsSnap, savesSnap, quizzesSnap, quizAttemptsSnap] =
         await Promise.all([
           getDocs(collection(db, "classes")),
           getDocs(collection(db, "subjects")),
@@ -1303,7 +1304,8 @@
           getDocs(query(collection(db, "announcements"), where("recipientIds", "array-contains", userId))),
           getDocs(query(collection(db, "announcements"), where("isEveryone", "==", true))),
           getDocs(query(collection(db, "savelists"), where("ownerId", "==", userId))),
-          getDocs(query(collection(db, "quizzes"), where("recipientIds", "array-contains", userId)))
+          getDocs(query(collection(db, "quizzes"), where("recipientIds", "array-contains", userId))),
+          getDocs(query(collection(db, "quizAttempts"), where("studentId", "==", userId)))
         ]);
 
       const announcementMap = new Map();
@@ -1322,7 +1324,8 @@
         grades: filtered.grades,
         announcements: [...announcementMap.values()].filter(isVisibleAnnouncement),
         saves: snapshotToArray(savesSnap),
-        quizzes: snapshotToArray(quizzesSnap)
+        quizzes: snapshotToArray(quizzesSnap),
+        quizAttempts: snapshotToArray(quizAttemptsSnap)
       };
     }
 
@@ -1561,10 +1564,17 @@
         ? summaries.reduce((sum, item) => sum + item.points, 0) / summaries.length
         : 0;
 
+      const activeAttempts = (dashboardData.quizAttempts || []).filter(
+        (a) => a.status !== "force_retake" && a.status !== "reset" && a.forcedRetake !== true && a.reset !== true
+      );
+      const todoQuizzes = (dashboardData.quizzes || []).filter(
+        (quiz) => !activeAttempts.some((a) => a.quizId === quiz.id)
+      );
+
       elements.summaryGrid.innerHTML = [
         summaryCard("Overall GPA", overallGpa.toFixed(2), summaries.length ? `${summaries.length} graded subjects` : "No completed grades", true),
         summaryCard("Class", className, `${visibleSubjects.length} visible subjects`),
-        summaryCard("Quizzes", dashboardData.quizzes?.length || 0, `You have ${dashboardData.quizzes?.length || 0} quiz available.`),
+        summaryCard("Quizzes", todoQuizzes.length, todoQuizzes.length === 0 ? "All assigned quizzes finished" : `You have ${todoQuizzes.length} quiz${todoQuizzes.length === 1 ? "" : "zes"} to do.`),
         summaryCard("Completed", doneCount, "Grade items marked done"),
         summaryCard("Not done", notDoneCount, "Remaining visible grade items")
       ].join("");
