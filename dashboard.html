@@ -1433,6 +1433,7 @@
       renderProfile(profile);
       setAdminVisibility(staff);
       document.querySelectorAll(".owner-only").forEach((item) => item.classList.toggle("hidden", !management));
+      window.DonutShell?.refresh?.();
       elements.quickGrid.innerHTML = renderQuickGrid(profile.role);
       elements.banNotice.classList.add("hidden");
       showOnly("app");
@@ -1666,6 +1667,7 @@
         renderProfile();
         setAdminVisibility(["admin", "co-owner", "owner"].includes(currentProfile.role));
         document.querySelectorAll(".owner-only").forEach((item) => item.classList.toggle("hidden", !["owner", "co-owner"].includes(currentProfile.role)));
+        window.DonutShell?.refresh?.();
 
         if (["admin", "co-owner", "owner"].includes(currentProfile.role)) {
           renderAdminDashboard();

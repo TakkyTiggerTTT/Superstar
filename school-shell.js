@@ -588,10 +588,27 @@ function navFile(link) {
   return (link.getAttribute("href") || "").split("/").pop()?.split(/[?#]/)[0].toLowerCase() || "";
 }
 
+function syncNavigationGroups(nav) {
+  if (!nav) return;
+  nav.querySelectorAll("[data-nav-group]").forEach((group) => {
+    const hasVisibleLink = [...group.querySelectorAll("a[href]")]
+      .some((link) => !link.classList.contains("donut-nav-filtered") && !link.classList.contains("hidden"));
+    group.classList.toggle("donut-nav-filtered", !hasVisibleLink);
+  });
+}
+
 function groupNavigation(nav) {
-  if (!nav || nav.dataset.grouped === "true") return;
-  const links = [...nav.querySelectorAll(":scope > a[href]")];
+  if (!nav) return;
+  const directLinks = [...nav.querySelectorAll(":scope > a[href]")];
+  const hasGroups = Boolean(nav.querySelector(":scope > [data-nav-group]"));
+  if (!directLinks.length && hasGroups) {
+    syncNavigationGroups(nav);
+    return;
+  }
+
+  const links = [...nav.querySelectorAll("a[href]")];
   if (!links.length) return;
+
   const fragment = document.createDocumentFragment();
   NAV_GROUPS.forEach(([heading, files]) => {
     const groupLinks = links.filter((link) => files.includes(navFile(link)));
@@ -605,24 +622,24 @@ function groupNavigation(nav) {
     section.append(title, ...groupLinks);
     fragment.appendChild(section);
   });
+
   const groupedFiles = NAV_GROUPS.flatMap(([, files]) => files);
   const remaining = links.filter((link) => !groupedFiles.includes(navFile(link)));
   if (remaining.length) fragment.append(...remaining);
-  nav.appendChild(fragment);
+
+  nav.replaceChildren(fragment);
   nav.dataset.grouped = "true";
+  syncNavigationGroups(nav);
 }
 
 function filterNavigation(nav, query) {
+  if (!nav) return;
   const normalized = String(query || "").trim().toLowerCase();
   nav.querySelectorAll("a[href]").forEach((link) => {
     const label = link.dataset.navLabel || link.textContent.toLowerCase();
     link.classList.toggle("donut-nav-filtered", Boolean(normalized) && !label.includes(normalized));
   });
-  nav.querySelectorAll("[data-nav-group]").forEach((group) => {
-    const hasVisibleLink = [...group.querySelectorAll("a[href]")]
-      .some((link) => !link.classList.contains("donut-nav-filtered") && !link.classList.contains("hidden"));
-    group.classList.toggle("donut-nav-filtered", !hasVisibleLink);
-  });
+  syncNavigationGroups(nav);
 }
 
 function setupNavigationSearch(input, nav) {
@@ -674,6 +691,7 @@ function enhanceDashboardSidebar() {
     search = searchWrap.querySelector("input");
   }
   setupNavigationSearch(search, nav);
+  filterNavigation(nav, search?.value || "");
   revealCurrentNavigation(nav);
   renderNotificationBadges();
   return true;
@@ -778,15 +796,29 @@ function updateShell(profile) {
   if (profileName) profileName.textContent = name;
   if (profileRole) profileRole.textContent = roleLabel(profile.role);
   if (nav) {
-    nav.innerHTML = navItems(profile.role);
-    groupNavigation(nav);
     const search = sidebar.querySelector("#donutShellNavSearch");
+    const normalizedRole = String(profile.role || "");
+    const needsRebuild =
+      nav.dataset.role !== normalizedRole ||
+      !nav.querySelector(":scope > [data-nav-group]") ||
+      Boolean(nav.querySelector(":scope > a[href]"));
+
+    if (needsRebuild) {
+      delete nav.dataset.grouped;
+      nav.innerHTML = navItems(profile.role);
+      nav.dataset.role = normalizedRole;
+      groupNavigation(nav);
+      nav.querySelectorAll("a").forEach((link) => {
+        if (link.classList.contains("active")) link.setAttribute("aria-current", "page");
+        link.addEventListener("click", closeShell);
+      });
+      revealCurrentNavigation(nav);
+    } else {
+      groupNavigation(nav);
+    }
+
     setupNavigationSearch(search, nav);
-    nav.querySelectorAll("a").forEach((link) => {
-      if (link.classList.contains("active")) link.setAttribute("aria-current", "page");
-      link.addEventListener("click", closeShell);
-    });
-    revealCurrentNavigation(nav);
+    filterNavigation(nav, search?.value || "");
     renderNotificationBadges();
   }
 
@@ -857,10 +889,13 @@ function injectShell(profile) {
   applySidebarCollapsed();
 
   const nav = document.querySelector(".donut-shell-nav");
-  groupNavigation(nav);
-  setupNavigationSearch(document.getElementById("donutShellNavSearch"), nav);
-  nav?.querySelector(".active")?.setAttribute("aria-current", "page");
-  revealCurrentNavigation(nav);
+  if (nav) {
+    nav.dataset.role = String(profile.role || "");
+    groupNavigation(nav);
+    setupNavigationSearch(document.getElementById("donutShellNavSearch"), nav);
+    nav.querySelector(".active")?.setAttribute("aria-current", "page");
+    revealCurrentNavigation(nav);
+  }
   renderNotificationBadges();
 
   document.getElementById("donutShellMenuButton")?.addEventListener("click", openShell);
