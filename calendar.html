@@ -233,7 +233,60 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    .entry-chip.exam { background: rgba(255,113,133,.20); color: #ffd4db; }
+    .entry-chip.homework { background: rgba(244,183,64,.20); color: #ffe7ad; }
+    .entry-chip.holiday { background: rgba(65,209,158,.20); color: #c7fae5; }
+    .entry-chip.activity { background: rgba(169,139,255,.22); color: #e7dcff; }
+    .entry-chip.deadline { background: rgba(255,148,92,.22); color: #ffe0cc; }
     .entry-more { margin-top: 5px; color: var(--muted); font-size: .78rem; font-weight: 800; }
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .filter-bar input { flex: 1 1 200px; }
+    .filter-bar select { flex: 0 1 180px; }
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 720px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+    .upcoming-section {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+    .upcoming-section h2 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+    }
+    .upcoming-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .upcoming-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: rgba(255,255,255,.03);
+      text-align: left;
+      cursor: pointer;
+    }
+    .upcoming-item:hover {
+      border-color: rgba(244,183,64,.45);
+      background: rgba(255,255,255,.05);
+    }
+    .upcoming-date { color: var(--accent); font-size: .78rem; font-weight: 800; }
+    .upcoming-title { font-size: .92rem; font-weight: 800; color: var(--text); }
+    .upcoming-meta { color: var(--muted); font-size: .8rem; }
 
     .selected-list { display: grid; gap: 10px; }
     .schedule-item {
@@ -347,44 +400,68 @@
             <button class="button secondary-button" id="nextMonthButton" type="button">Next →</button>
           </div>
         </div>
+        <div class="filter-bar">
+          <input id="calendarSearch" type="search" placeholder="Search events, subjects, or classes...">
+          <select id="labelFilter">
+            <option value="">All labels</option>
+            <option value="Class">Class</option>
+            <option value="Exam">Exam</option>
+            <option value="Homework">Homework</option>
+            <option value="School event">School event</option>
+            <option value="Holiday">Holiday</option>
+            <option value="Activity">Activity</option>
+            <option value="Deadline">Deadline</option>
+          </select>
+          <select id="classFilter" class="hidden">
+            <option value="">All classes</option>
+          </select>
+        </div>
         <div class="weekday-grid" aria-hidden="true">
           <div class="weekday">Sun</div><div class="weekday">Mon</div><div class="weekday">Tue</div><div class="weekday">Wed</div><div class="weekday">Thu</div><div class="weekday">Fri</div><div class="weekday">Sat</div>
         </div>
         <div class="calendar-grid" id="calendarGrid"></div>
+        <section class="upcoming-section" id="upcomingSection">
+          <h2>Upcoming</h2>
+          <div class="upcoming-list" id="upcomingList"></div>
+        </section>
       </section>
 
       <aside class="panel">
+        <section>
+          <h2 id="selectedDateTitle">Selected day</h2>
+          <p class="panel-note" id="selectedDateNote">Choose a day on the calendar.</p>
+          <div class="selected-list" id="selectedList"></div>
+        </section>
+
         <section class="admin-panel hidden" id="adminPanel">
           <h2 id="formTitle">Add calendar day</h2>
-          <p class="panel-note">Pick the ICT date, title, class/all students, then choose either a subject/subcategory or a school event with no subject.</p>
+          <p class="panel-note">Schedule a class session or school event (ICT).</p>
           <form class="form-grid" id="scheduleForm">
-            <div class="field">
-              <label for="scheduleDate">Date (ICT)</label>
-              <input id="scheduleDate" type="date" required>
-              <p class="small-note">This is stored as a date only in ICT / Bangkok time.</p>
+            <div class="two-col">
+              <div class="field">
+                <label for="scheduleDate">Date (ICT)</label>
+                <input id="scheduleDate" type="date" required>
+              </div>
+              <div class="field">
+                <label for="eventTypeLabel">Color label</label>
+                <select id="eventTypeLabel">
+                  <option value="Class">Class</option>
+                  <option value="Exam">Exam</option>
+                  <option value="Homework">Homework</option>
+                  <option value="School event">School event</option>
+                  <option value="Holiday">Holiday</option>
+                  <option value="Activity">Activity</option>
+                  <option value="Deadline">Deadline</option>
+                </select>
+              </div>
             </div>
             <div class="field">
               <label for="scheduleTitle">Event title</label>
               <input id="scheduleTitle" type="text" maxlength="100" placeholder="Example: First day of school" required>
-              <p class="small-note">This title is what students will see on the calendar.</p>
-            </div>
-            <div class="field">
-              <label for="eventTypeLabel">Color label</label>
-              <select id="eventTypeLabel">
-                <option value="Class">Class</option>
-                <option value="Exam">Exam</option>
-                <option value="Homework">Homework</option>
-                <option value="School event">School event</option>
-                <option value="Holiday">Holiday</option>
-                <option value="Activity">Activity</option>
-                <option value="Deadline">Deadline</option>
-              </select>
-              <p class="small-note">This adds a colored label to the calendar item.</p>
             </div>
             <div class="field">
               <label for="scheduleClass">Class / grade</label>
               <select id="scheduleClass" required></select>
-              <p class="small-note">Choose <strong>All students</strong> if every student should see this calendar item.</p>
             </div>
             <label class="checkbox-row" for="schoolEventToggle">
               <input id="schoolEventToggle" type="checkbox">
@@ -393,13 +470,15 @@
                 <span>Use this for things like first day of school, holiday, assembly, field trip, or school-wide reminder.</span>
               </span>
             </label>
-            <div class="field" id="subjectField">
-              <label for="scheduleSubject">Subject</label>
-              <select id="scheduleSubject" required></select>
-            </div>
-            <div class="field" id="categoryField">
-              <label for="scheduleCategory">Grade subcategory</label>
-              <select id="scheduleCategory" required></select>
+            <div class="two-col">
+              <div class="field" id="subjectField">
+                <label for="scheduleSubject">Subject</label>
+                <select id="scheduleSubject" required></select>
+              </div>
+              <div class="field" id="categoryField">
+                <label for="scheduleCategory">Grade subcategory</label>
+                <select id="scheduleCategory" required></select>
+              </div>
             </div>
             <div class="field">
               <label for="scheduleNote">Note (optional)</label>
@@ -410,12 +489,6 @@
             <div class="form-message" id="formMessage" aria-live="polite"></div>
           </form>
           <hr style="margin:22px 0;border:0;border-top:1px solid rgba(255,255,255,.13);">
-        </section>
-
-        <section>
-          <h2 id="selectedDateTitle">Selected day</h2>
-          <p class="panel-note" id="selectedDateNote">Choose a day on the calendar.</p>
-          <div class="selected-list" id="selectedList"></div>
         </section>
       </aside>
     </div>
@@ -634,11 +707,19 @@
     }
 
     function renderAdminForm() {
+      const classFilterEl = document.getElementById("classFilter");
       if (!isStaff()) {
         els.adminPanel.classList.add("hidden");
+        if (classFilterEl) classFilterEl.classList.add("hidden");
         return;
       }
       els.adminPanel.classList.remove("hidden");
+      if (classFilterEl) {
+        const currentFilter = classFilterEl.value;
+        fillSelect(classFilterEl, [{ id: "__all__", name: "All students" }, ...data.classes], "All classes");
+        classFilterEl.value = currentFilter;
+        classFilterEl.classList.remove("hidden");
+      }
       fillSelect(els.scheduleClass, [{ id: "__all__", name: "All students" }, ...data.classes], "Select class / grade");
       els.scheduleDate.value = selectedDate;
       updateSubjectOptions();
@@ -697,7 +778,7 @@
               ${key === todayKey ? '<span class="today-pill">ICT today</span>' : ''}
             </div>
             ${entries.slice(0, 3).map((entry) => `
-              <span class="entry-chip">${escapeHtml(calendarTitle(entry))}</span>
+              <span class="entry-chip ${escapeHtml(labelClass(entry))}">${escapeHtml(calendarTitle(entry))}</span>
             `).join("")}
             ${entries.length > 3 ? `<div class="entry-more">+${entries.length - 3} more</div>` : ""}
           </button>
@@ -717,8 +798,52 @@
       });
     }
 
+    function filteredEntries() {
+      const q = (document.getElementById("calendarSearch")?.value || "").trim().toLowerCase();
+      const label = document.getElementById("labelFilter")?.value || "";
+      const classId = isStaff() ? (document.getElementById("classFilter")?.value || "") : "";
+      return data.entries.filter((entry) => {
+        if (label && entryLabelText(entry) !== label) return false;
+        if (classId && entry.classId !== classId) return false;
+        if (q) {
+          const hay = `${calendarTitle(entry)} ${scheduleLabel(entry)} ${className(entry.classId)} ${entry.notes || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
     function entriesForDate(dateKey) {
-      return data.entries.filter((entry) => entry.date === dateKey);
+      return filteredEntries().filter((entry) => entry.date === dateKey);
+    }
+
+    function renderUpcoming() {
+      const list = document.getElementById("upcomingList");
+      if (!list) return;
+      const todayKey = ictDateKey();
+      const upcoming = filteredEntries()
+        .filter((entry) => entry.date >= todayKey)
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .slice(0, 6);
+      if (!upcoming.length) {
+        list.innerHTML = `<div class="empty-box">No upcoming events match your filters.</div>`;
+        return;
+      }
+      list.innerHTML = upcoming.map((entry) => `
+        <button class="upcoming-item" type="button" data-jump-date="${escapeHtml(entry.date)}">
+          <span class="upcoming-date">${escapeHtml(formatDate(entry.date))}</span>
+          <span class="upcoming-title">${escapeHtml(calendarTitle(entry))}</span>
+          <span class="upcoming-meta">${escapeHtml(entryLabelText(entry))} · ${escapeHtml(className(entry.classId))}</span>
+        </button>
+      `).join("");
+      list.querySelectorAll("[data-jump-date]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedDate = btn.dataset.jumpDate;
+          const d = dateFromKey(selectedDate);
+          monthCursor = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+          renderAll();
+        });
+      });
     }
 
     function renderSelectedDate() {
@@ -766,7 +891,19 @@
       renderAdminForm();
       renderCalendar();
       renderSelectedDate();
+      renderUpcoming();
     }
+
+    ["calendarSearch", "labelFilter", "classFilter"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener(id === "calendarSearch" ? "input" : "change", () => {
+          renderCalendar();
+          renderSelectedDate();
+          renderUpcoming();
+        });
+      }
+    });
 
     function resetForm() {
       editingId = null;
