@@ -5,244 +5,1393 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Superstar Attendance</title>
-  <!-- Remove-one attendance visible list fix V2 -->
   <link rel="stylesheet" href="./school-shell.css">
   <style>
-    :root{--bg:#070a14;--panel:rgba(255,255,255,.075);--panel2:#11182c;--border:rgba(255,255,255,.16);--text:#fff;--muted:#aeb9d2;--accent:#ffb74d;--accentText:#261600;--green:#79e8ad;--red:#ff8e8e;--blue:#91aaff;--purple:#c45ab3}*{box-sizing:border-box;margin:0;padding:0}body{min-height:100vh;color:var(--text);background:radial-gradient(circle at 70% -10%,#263b73,transparent 38rem),var(--bg);font-family:Inter,Arial,Helvetica,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit}.hidden{display:none!important}main{width:min(1320px,100%);margin:0 auto;padding:52px 24px 90px}.top{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;margin-bottom:24px}.eyebrow{display:inline-flex;margin-bottom:14px;padding:8px 13px;border:1px solid rgba(145,170,255,.3);border-radius:999px;color:#c6d1ff;background:rgba(145,170,255,.10);font-weight:850}h1{font-size:clamp(3rem,8vw,6rem);line-height:.95;letter-spacing:-4px;margin-bottom:10px}.lead{max-width:820px;color:var(--muted);line-height:1.65}.button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:11px 17px;border:0;border-radius:12px;font-weight:850;text-decoration:none}.secondary{color:var(--text);border:1px solid var(--border);background:var(--panel)}.accent{color:var(--accentText);background:var(--accent)}.danger{color:var(--red);border:1px solid rgba(255,142,142,.36);background:rgba(255,142,142,.09)}.panel{min-width:0;padding:22px;border:1px solid var(--border);border-radius:18px;background:rgba(17,24,44,.94);box-shadow:0 22px 70px rgba(0,0,0,.22)}.grid{display:grid;grid-template-columns:minmax(340px,.74fr) minmax(0,1.26fr);gap:18px;align-items:start}.field{display:grid;gap:7px;margin-bottom:13px}label{font-weight:850;color:#e8edff}input,select,textarea{width:100%;padding:13px 14px;border:1px solid var(--border);border-radius:12px;color:var(--text);background:rgba(255,255,255,.075);outline:0}select option{color:#111}textarea{min-height:60px;resize:vertical}.muted{color:var(--muted);line-height:1.55}.small{color:var(--muted);font-size:.88rem}.message{margin-top:12px;color:var(--red);font-weight:850}.ok{color:var(--green)}.table-wrap{overflow:auto;border:1px solid var(--border);border-radius:16px;background:rgba(255,255,255,.045)}table{width:100%;border-collapse:collapse;min-width:860px}th,td{padding:12px 13px;border-bottom:1px solid rgba(255,255,255,.10);text-align:left;vertical-align:middle}th{font-size:.86rem;color:#eaf0ff;background:rgba(255,255,255,.055)}tr:last-child td{border-bottom:0}.pill{display:inline-flex;border-radius:999px;padding:6px 10px;font-weight:900;background:rgba(145,170,255,.14);color:var(--blue)}.Present{background:rgba(121,232,173,.14);color:var(--green)}.Absent{background:rgba(255,142,142,.14);color:var(--red)}.Late{background:rgba(255,183,77,.16);color:var(--accent)}.Excused{background:rgba(196,90,179,.14);color:var(--purple)}.empty{padding:18px;border:1px dashed rgba(255,255,255,.16);border-radius:14px;color:var(--muted);text-align:center;background:rgba(255,255,255,.035)}.loading{display:grid;min-height:100vh;place-items:center;padding:24px;text-align:center}.stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}.stat{padding:14px;border:1px solid var(--border);border-radius:14px;background:rgba(255,255,255,.055)}.stat span{display:block;color:var(--muted);font-size:.86rem}.stat strong{display:block;margin-top:6px;font-size:1.5rem}.warn{padding:12px 14px;border:1px solid rgba(255,183,77,.35);border-radius:14px;background:rgba(255,183,77,.10);color:#ffe1ad;margin:12px 0;line-height:1.5}.row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.mini-btn{min-height:34px;padding:7px 10px;border-radius:10px;font-size:.86rem}.ghost{color:var(--muted);border:1px solid var(--border);background:rgba(255,255,255,.045)}@media(max-width:900px){main{padding:84px 14px 70px}.top{flex-direction:column}.grid{grid-template-columns:1fr}h1{letter-spacing:-2px}table{min-width:760px}.stat-grid{grid-template-columns:1fr}}
+    :root {
+      --bg: #070a14;
+      --panel: rgba(255, 255, 255, .075);
+      --panel2: #11182c;
+      --border: rgba(255, 255, 255, .16);
+      --text: #fff;
+      --muted: #aeb9d2;
+      --accent: #ffb74d;
+      --accentText: #261600;
+      --green: #79e8ad;
+      --red: #ff8e8e;
+      --blue: #91aaff;
+      --purple: #c45ab3;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      color: var(--text);
+      background: radial-gradient(circle at 70% -10%, #263b73, transparent 38rem), var(--bg);
+      font-family: Inter, Arial, Helvetica, sans-serif;
+    }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    a { color: inherit; }
+    .hidden { display: none !important; }
+    main { width: min(1320px, 100%); margin: 0 auto; padding: 52px 24px 90px; }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      align-items: flex-start;
+      margin-bottom: 24px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      margin-bottom: 14px;
+      padding: 8px 13px;
+      border: 1px solid rgba(145, 170, 255, .3);
+      border-radius: 999px;
+      color: #c6d1ff;
+      background: rgba(145, 170, 255, .10);
+      font-weight: 850;
+    }
+    h1 {
+      font-size: clamp(3rem, 8vw, 6rem);
+      line-height: .95;
+      letter-spacing: -4px;
+      margin-bottom: 10px;
+    }
+    .lead { max-width: 820px; color: var(--muted); line-height: 1.65; }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 11px 17px;
+      border: 0;
+      border-radius: 12px;
+      font-weight: 850;
+      text-decoration: none;
+    }
+    .secondary { color: var(--text); border: 1px solid var(--border); background: var(--panel); }
+    .accent { color: var(--accentText); background: var(--accent); }
+    .danger {
+      color: var(--red);
+      border: 1px solid rgba(255, 142, 142, .36);
+      background: rgba(255, 142, 142, .09);
+    }
+    .panel {
+      min-width: 0;
+      padding: 22px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: rgba(17, 24, 44, .94);
+      box-shadow: 0 22px 70px rgba(0, 0, 0, .22);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(340px, .74fr) minmax(0, 1.26fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .field { display: grid; gap: 7px; margin-bottom: 13px; }
+    label { font-weight: 850; color: #e8edff; }
+    input, select, textarea {
+      width: 100%;
+      padding: 13px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      background: rgba(255, 255, 255, .075);
+      outline: 0;
+    }
+    select option { color: #111; }
+    textarea { min-height: 60px; resize: vertical; }
+    .muted { color: var(--muted); line-height: 1.55; }
+    .small { color: var(--muted); font-size: .88rem; }
+    .message { margin-top: 12px; color: var(--red); font-weight: 850; }
+    .ok { color: var(--green); }
+    .time-range-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .time-slots-wrap {
+      margin-bottom: 14px;
+      padding: 12px 14px;
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, .035);
+    }
+    .time-slots-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .time-slots-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .time-slot-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 36px;
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--text);
+      background: rgba(255, 255, 255, .06);
+      font-size: .88rem;
+      font-weight: 800;
+    }
+    .time-slot-chip.active {
+      color: var(--accentText);
+      border-color: var(--accent);
+      background: var(--accent);
+    }
+    .time-slot-remove {
+      display: inline-grid;
+      place-items: center;
+      width: 20px;
+      height: 20px;
+      border: 0;
+      border-radius: 50%;
+      color: inherit;
+      background: rgba(0, 0, 0, .18);
+      font-size: .85rem;
+      line-height: 1;
+    }
+    .time-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      color: #dce4ff;
+      border: 1px solid rgba(145, 170, 255, .34);
+      background: rgba(145, 170, 255, .14);
+      font-size: .86rem;
+      font-weight: 850;
+      white-space: nowrap;
+    }
+    .take-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .day-cards { display: grid; gap: 14px; }
+    .day-card {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, .04);
+      overflow: hidden;
+    }
+    .day-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, .10);
+      background: rgba(255, 255, 255, .05);
+    }
+    .table-wrap {
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, .045);
+    }
+    .day-card .table-wrap {
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 780px; }
+    th, td {
+      padding: 12px 13px;
+      border-bottom: 1px solid rgba(255, 255, 255, .10);
+      text-align: left;
+      vertical-align: middle;
+    }
+    th { font-size: .86rem; color: #eaf0ff; background: rgba(255, 255, 255, .055); }
+    tr:last-child td { border-bottom: 0; }
+    .pill {
+      display: inline-flex;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-weight: 900;
+      background: rgba(145, 170, 255, .14);
+      color: var(--blue);
+    }
+    .Present { background: rgba(121, 232, 173, .14); color: var(--green); }
+    .Absent { background: rgba(255, 142, 142, .14); color: var(--red); }
+    .Late { background: rgba(255, 183, 77, .16); color: var(--accent); }
+    .Excused { background: rgba(196, 90, 179, .14); color: var(--purple); }
+    .empty {
+      padding: 18px;
+      border: 1px dashed rgba(255, 255, 255, .16);
+      border-radius: 14px;
+      color: var(--muted);
+      text-align: center;
+      background: rgba(255, 255, 255, .035);
+    }
+    .loading {
+      display: grid;
+      min-height: 100vh;
+      place-items: center;
+      padding: 24px;
+      text-align: center;
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 16px 0;
+    }
+    .stat {
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, .055);
+    }
+    .stat span { display: block; color: var(--muted); font-size: .86rem; }
+    .stat strong { display: block; margin-top: 6px; font-size: 1.5rem; }
+    .warn {
+      padding: 12px 14px;
+      border: 1px solid rgba(255, 183, 77, .35);
+      border-radius: 14px;
+      background: rgba(255, 183, 77, .10);
+      color: #ffe1ad;
+      margin: 12px 0;
+      line-height: 1.5;
+    }
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .mini-btn { min-height: 34px; padding: 7px 10px; border-radius: 10px; font-size: .86rem; }
+    .ghost {
+      color: var(--muted);
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, .045);
+    }
+    @media (max-width: 900px) {
+      main { padding: 84px 14px 70px; }
+      .top { flex-direction: column; }
+      .grid { grid-template-columns: 1fr; }
+      h1 { letter-spacing: -2px; }
+      table { min-width: 700px; }
+      .stat-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
-  <section id="loading" class="loading"><div class="panel"><h2>Loading attendance…</h2><p class="muted">Checking your account.</p></div></section>
+  <section id="loading" class="loading">
+    <div class="panel">
+      <h2>Loading attendance…</h2>
+      <p class="muted">Checking your account.</p>
+    </div>
+  </section>
+
   <main id="app" class="hidden">
-    <div class="top"><div><div class="eyebrow">✅ Attendance</div><h1>Attendance</h1><p class="lead">Take attendance using Grade → Subject → Attendance Subcategory. Every subject has its own attendance grade.</p></div><div><a class="button secondary" href="./dashboard.html">🏫 Dashboard</a> <button class="button secondary" id="refreshBtn">↻ Refresh</button></div></div>
+    <div class="top">
+      <div>
+        <div class="eyebrow">✅ Attendance</div>
+        <h1>Attendance</h1>
+        <p class="lead">Take attendance using Grade → Subject → Attendance Subcategory and choosable ICT time ranges (e.g. 15:10 - 16:00 Math).</p>
+      </div>
+      <div>
+        <a class="button secondary" href="./dashboard.html">🏫 Dashboard</a>
+        <button class="button secondary" id="refreshBtn" type="button">↻ Refresh</button>
+      </div>
+    </div>
+
     <div class="grid">
       <section class="panel hidden" id="adminPanel">
         <h2>Take attendance</h2>
-        <p class="muted">Select the grade, subject, attendance subcategory, and ICT date & time.</p>
-        <div class="field"><label for="dateInput">Date (ICT)</label><input id="dateInput" type="date"></div>
-        <div class="field"><label for="timeInput">Time (ICT)</label><input id="timeInput" type="time"></div>
-        <div class="field"><label for="sessionSelect">Attendance session</label><select id="sessionSelect"><option value="1">Session 1</option><option value="2">Session 2</option></select></div>
-        <div class="field"><label for="classSelect">Class / grade</label><select id="classSelect"></select></div>
-        <div class="field"><label for="subjectSelect">Subject</label><select id="subjectSelect"></select></div>
-        <div class="field"><label for="categorySelect">Attendance grade subcategory</label><select id="categorySelect"></select></div>
-        <div class="field"><label for="weightInput">Attendance weight (%)</label><input id="weightInput" type="number" min="0" max="100" step="1" value="15" readonly></div>
+        <p class="muted">Select the grade, subject, attendance subcategory, ICT date, and class time range.</p>
+
+        <div class="field">
+          <label for="dateInput">Date (ICT)</label>
+          <input id="dateInput" type="date">
+        </div>
+
+        <div class="time-range-grid">
+          <div class="field">
+            <label for="startTimeInput">Start time (ICT)</label>
+            <input id="startTimeInput" type="time">
+          </div>
+          <div class="field">
+            <label for="endTimeInput">End time (ICT)</label>
+            <input id="endTimeInput" type="time">
+          </div>
+        </div>
+
+        <div class="time-slots-wrap">
+          <div class="time-slots-head">
+            <span class="small">Saved time slots</span>
+            <button class="button secondary mini-btn" id="saveTimeSlotBtn" type="button">+ Save time slot</button>
+          </div>
+          <div class="time-slots-bar" id="timeSlotsBar"></div>
+        </div>
+
+        <div class="field">
+          <label for="classSelect">Class / grade</label>
+          <select id="classSelect"></select>
+        </div>
+        <div class="field">
+          <label for="subjectSelect">Subject</label>
+          <select id="subjectSelect"></select>
+        </div>
+        <div class="field">
+          <label for="categorySelect">Attendance grade subcategory</label>
+          <select id="categorySelect"></select>
+        </div>
+        <div class="field">
+          <label for="weightInput">Attendance weight (%)</label>
+          <input id="weightInput" type="number" min="0" max="100" step="1" value="15" readonly>
+        </div>
+
         <div class="warn">Attendance grade subcategories are created automatically for every subject.</div>
+
         <div class="warn hidden" id="ownerAttendancePanel" style="border-color:rgba(145,170,255,.35);background:rgba(145,170,255,.08);color:#dce4ff">
           <strong>Owner / Co-owner attendance weight</strong>
           <p class="small" style="margin-top:6px">Set how much attendance is worth inside each subject grade and sync Attendance subcategories.</p>
-          <div class="field" style="margin-top:10px;margin-bottom:8px"><label for="ownerAttendanceWeight">Attendance weight of each subject (%)</label><input id="ownerAttendanceWeight" type="number" min="0" max="100" step="1" value="15"></div>
+          <div class="field" style="margin-top:10px;margin-bottom:8px">
+            <label for="ownerAttendanceWeight">Attendance weight of each subject (%)</label>
+            <input id="ownerAttendanceWeight" type="number" min="0" max="100" step="1" value="15">
+          </div>
           <div class="row-actions" style="margin-top:0">
             <button class="button accent mini-btn" id="saveOwnerAttendanceWeightBtn" type="button">Save + Sync Subcategories</button>
           </div>
           <div class="message" id="ownerAttendanceResult"></div>
         </div>
-        <button class="button accent" id="loadClassBtn">Load class</button>
+
+        <button class="button accent" id="loadClassBtn" type="button">Load class</button>
         <div class="message" id="adminMessage"></div>
         <div class="stat-grid" id="adminStats"></div>
+
         <div class="warn hidden" id="legacyActionsWrap">
           <strong>Old attendance needs action</strong>
           <p class="small" style="margin-top:6px">Choose a grade, subject, and subcategory above, then assign that curriculum to each old record.</p>
           <div id="legacyActions" style="margin-top:10px"></div>
         </div>
+
         <div class="warn" style="border-color:rgba(255,142,142,.38);background:rgba(255,142,142,.08);color:#ffd0d0">
           <strong>Danger zone</strong><br>
           Clear every attendance record, attendance setting, and attendance-generated grade point. Attendance subcategories and the Owner attendance percentage stay saved.
-          <div class="row-actions"><button class="button danger" id="clearAttendanceBtn" type="button">Clear all attendance data</button></div>
+          <div class="row-actions">
+            <button class="button danger" id="clearAttendanceBtn" type="button">Clear all attendance data</button>
+          </div>
         </div>
       </section>
-      <section class="panel"><h2 id="listTitle">Attendance records</h2><p class="muted" id="listLead">Records will appear here.</p><div id="attendanceList" class="empty">Loading…</div><div id="savedRecordsWrap" class="hidden" style="margin-top:20px;padding-top:18px;border-top:1px solid rgba(255,255,255,.12)"><h2>Saved attendance records</h2><p class="muted" id="savedRecordsLead">Saved records with delete buttons will appear here.</p><div id="savedAttendanceRecords" class="empty">Select a class and subcategory.</div></div></section>
+
+      <section class="panel">
+        <h2 id="listTitle">Attendance records</h2>
+        <p class="muted" id="listLead">Records will appear here.</p>
+        <div id="attendanceList" class="empty">Loading…</div>
+
+        <div id="savedRecordsWrap" class="hidden" style="margin-top:20px;padding-top:18px;border-top:1px solid rgba(255,255,255,.12)">
+          <h2>Saved attendance records</h2>
+          <p class="muted" id="savedRecordsLead">Saved records grouped by date will appear here.</p>
+          <div id="savedAttendanceRecords" class="empty">Select a class and subcategory.</div>
+        </div>
+      </section>
     </div>
   </main>
-<script type="module">
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
-import { collection, getDocs, getDoc, doc, writeBatch, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
-import { auth, db } from "./firebase-init.js";
-import { escapeHtml, ictToday, ictNowTime, timestampMillis, isAttendanceCategory, normalizeIdArray } from "./school-utils.js?v=20261130";
-const $=id=>document.getElementById(id); let me=null; let data={classes:[],students:[],subjects:[],categories:[],attendance:[],settings:[],siteSettings:{attendanceDefaultWeightPercent:15}};
-function show(){ $('loading').classList.add('hidden'); $('app').classList.remove('hidden'); }
-function staff(role){return ['admin','co-owner','owner'].includes(String(role||'').toLowerCase())}
-const esc=escapeHtml;
-function snap(s){return s.docs.map(d=>({id:d.id,...d.data()}))}
-function fmtDate(key){ if(!key) return ''; const [y,m,d]=key.split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});}
-function fmtTime(timeStr, updatedAt){ if(typeof timeStr==='string' && /^\d{2}:\d{2}/.test(timeStr.trim())) return `${timeStr.trim().slice(0,5)} ICT`; const ms=timestampMillis(updatedAt); if(!ms) return ''; const t=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(ms)); return `${t.startsWith('24:')?'00:'+t.slice(3):t} ICT`; }
-function fmtDateTime(dateKey, timeStr, updatedAt){ return [fmtDate(dateKey), fmtTime(timeStr, updatedAt)].filter(Boolean).join(' · '); }
-function className(id){return data.classes.find(c=>c.id===id)?.name||'No class'}
-function subjectName(id){return data.subjects.find(s=>s.id===id)?.name||'Subject'}
-function category(id){return data.categories.find(c=>c.id===id)}
-function categoryName(id){const c=category(id); return c?`${subjectName(c.subjectId)} · ${c.name||'Subcategory'}`:'Subcategory'}
-function nameOf(s){return s?.name||s?.username||'Student'}
-function settingId(classId,categoryId){return `${classId}_${categoryId}`.replaceAll('/','_')}
-function currentSetting(){return data.settings.find(s=>s.id===settingId($('classSelect').value,$('categorySelect').value))}
-function defaultAttendanceWeight(){const n=Number(data.siteSettings?.attendanceDefaultWeightPercent??15);return Number.isFinite(n)?Math.max(0,Math.min(100,n)):15}
-function categoryAttendanceWeight(cat){const n=Number(cat?.attendanceWeightPercent??cat?.maxScore??defaultAttendanceWeight());return Number.isFinite(n)?Math.max(0,Math.min(100,n)):15}
-function weight(){const cat=category($('categorySelect').value); if(isAttendanceCategory(cat)) return categoryAttendanceWeight(cat); const n=Number($('weightInput').value); return Number.isFinite(n)?Math.max(0,Math.min(100,n)):0}
-function scoreValue(status){ if(status==='Present') return 1; if(status==='Late') return .5; if(status==='Excused') return 1; return 0; }
-const normalizeIds=normalizeIdArray;
-function subjectForClass(subj,cid){const mode=subj?.visibilityMode||'all';return mode!=='selected'||normalizeIds(subj.classIds).includes(cid)||normalizeIds(subj.studentIds).some(id=>data.students.find(student=>student.id===id)?.classId===cid)}
-function categoryForClass(cat,cid){const subj=data.subjects.find(s=>s.id===cat.subjectId); if(!subj||!subjectForClass(subj,cid))return false; const mode=cat.visibilityMode||'inherit'; return mode!=='selected'||normalizeIds(cat.classIds).includes(cid)||normalizeIds(cat.studentIds).some(id=>data.students.find(student=>student.id===id)?.classId===cid)}
-function sessionValue(record){return String(record?.sessionId||'1')}
-function sessionLabel(value){return `Session ${String(value||'1')==='2'?'2':'1'}`}
-function recordFor(date,studentId,categoryId,sessionId='1'){return data.attendance.find(a=>a.date===date&&a.studentId===studentId&&a.categoryId===categoryId&&sessionValue(a)===String(sessionId))}
-function attendanceDocId(date,classId,categoryId,studentId,sessionId){return `${date}_${classId}_${categoryId}_${studentId}_session${sessionId}`.replaceAll('/','_')}
-function fail(error){console.error(error);const code=error?.code||'error';const msg=error?.message||String(error||'Unknown error');$('loading').innerHTML=`<div class="panel"><h2>Could not load attendance</h2><p class="muted">Check your Firestore security rules in Firebase Console and try refreshing.</p><p class="message">${esc(code)} · ${esc(msg)}</p><p style="margin-top:14px"><a class="button secondary" href="./dashboard.html">🏫 Dashboard</a> <button class="button secondary" onclick="location.reload()">↻ Retry</button></p></div>`;}
-function safeDocPart(value){return String(value||'').replace(/[^A-Za-z0-9_-]/g,'_').slice(0,120)}
-async function ensureAttendanceCategories(){if(!staff(me.role))return; const wt=defaultAttendanceWeight(); const batch=writeBatch(db); let changed=0; data.subjects.forEach(subj=>{const existing=data.categories.find(c=>c.subjectId===subj.id&&isAttendanceCategory(c)); const id=existing?.id||`attendance_${safeDocPart(subj.id)}`; const needs=!existing||Number(existing.maxScore)!==wt||existing.isAttendanceCategory!==true||Number(existing.attendanceWeightPercent)!==wt; if(needs){batch.set(doc(db,'categories',id),{subjectId:subj.id,name:'Attendance',maxScore:wt,visibilityMode:'inherit',classIds:[],studentIds:[],isAttendanceCategory:true,attendanceAutoCreated:true,attendanceWeightPercent:wt,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid,updatedByName:me.name||me.username||'Staff'},{merge:true}); changed++;}}); if(changed){await batch.commit(); const categories=await getDocs(collection(db,'categories')); data.categories=snap(categories).sort((a,b)=>categoryName(a.id).localeCompare(categoryName(b.id)));}}
-async function loadData(){
-  if(staff(me.role)){
-    const [classes,users,subjects,categories,att,settings,siteSnap]=await Promise.all([getDocs(collection(db,'classes')),getDocs(collection(db,'users')),getDocs(collection(db,'subjects')),getDocs(collection(db,'categories')),getDocs(collection(db,'attendance')),getDocs(collection(db,'attendanceSettings')),getDoc(doc(db,'settings','site'))]);
-    data.classes=snap(classes).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
-    data.students=snap(users).filter(u=>u.role==='student').sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
-    data.subjects=snap(subjects).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
-    data.categories=snap(categories).sort((a,b)=>categoryName(a.id).localeCompare(categoryName(b.id)));
-    data.attendance=snap(att); data.settings=snap(settings); data.siteSettings=siteSnap.exists()?{attendanceDefaultWeightPercent:15,...siteSnap.data()}:{attendanceDefaultWeightPercent:15}; await ensureAttendanceCategories();
-  }else{
-    const att=await getDocs(query(collection(db,'attendance'),where('studentId','==',me.id)));
-    data.attendance=snap(att);
-  }
-  render();
-}
-function render(){ if(staff(me.role)){ $('adminPanel').classList.remove('hidden'); $('ownerAttendancePanel')?.classList.toggle('hidden', !['owner','co-owner'].includes(String(me.role||'').toLowerCase())); if($('ownerAttendanceWeight')) $('ownerAttendanceWeight').value=String(defaultAttendanceWeight()); $('classSelect').innerHTML=data.classes.map(c=>`<option value="${esc(c.id)}">${esc(c.name||'Class')}</option>`).join(''); syncSubjectOptions(); renderClass(); } else { renderStudent(); } }
-function syncSubjectOptions(){const cid=$('classSelect').value;const current=$('subjectSelect').value;const subjects=data.subjects.filter(subject=>subjectForClass(subject,cid));$('subjectSelect').innerHTML=subjects.length?subjects.map(subject=>`<option value="${esc(subject.id)}">${esc(subject.name||'Subject')}</option>`).join(''):'<option value="">No subjects for this grade</option>';if(subjects.some(subject=>subject.id===current))$('subjectSelect').value=current;syncCategoryOptions();}
-function syncCategoryOptions(){const cid=$('classSelect').value;const subjectId=$('subjectSelect').value;const current=$('categorySelect').value;const cats=data.categories.filter(c=>c.subjectId===subjectId&&categoryForClass(c,cid)&&isAttendanceCategory(c));$('categorySelect').innerHTML=cats.length?cats.map(c=>`<option value="${esc(c.id)}">${esc(c.name||'Attendance')} (${Number(categoryAttendanceWeight(c)||0)} points)</option>`).join(''):'<option value="">No Attendance subcategory for this subject</option>';if(cats.some(cat=>cat.id===current))$('categorySelect').value=current;const cat=category($('categorySelect').value); $('weightInput').value=String(categoryAttendanceWeight(cat)); $('weightInput').readOnly=true;}
-function renderStats(){const cid=$('classSelect').value, catId=$('categorySelect').value;const students=data.students.filter(s=>s.classId===cid);const records=data.attendance.filter(a=>a.classId===cid&&a.categoryId===catId);const present=records.filter(r=>r.status==='Present').length;const absent=records.filter(r=>r.status==='Absent').length;const late=records.filter(r=>r.status==='Late').length;$('adminStats').innerHTML=`<div class="stat"><span>Students</span><strong>${students.length}</strong></div><div class="stat"><span>Records</span><strong>${records.length}</strong></div><div class="stat"><span>Present / Late / Absent</span><strong>${present}/${late}/${absent}</strong></div>`;}
 
-function legacyAttendanceRecords(){return data.attendance.filter(record=>!record.classId||!record.subjectId||!record.categoryId)}
-function renderLegacyActions(){
-  const records=legacyAttendanceRecords();
-  $('legacyActionsWrap').classList.toggle('hidden',records.length===0);
-  if(!records.length){$('legacyActions').innerHTML='';return;}
-  $('legacyActions').innerHTML=records.map(record=>`<div style="padding:10px 0;border-top:1px solid rgba(255,255,255,.12)"><strong>${esc(record.studentName||nameOf(data.students.find(student=>student.id===record.studentId)))}</strong><div class="small">${esc(fmtDateTime(record.date,record.time,record.updatedAt)||'Unknown date')} - ${esc(record.status||'Present')} - Missing ${[!record.classId?'grade':'',!record.subjectId?'subject':'',!record.categoryId?'subcategory':''].filter(Boolean).join(', ')}</div><button class="button secondary mini-btn" type="button" data-repair-attendance="${esc(record.id)}" style="margin-top:8px">Assign selected curriculum</button></div>`).join('');
-  document.querySelectorAll('[data-repair-attendance]').forEach(button=>button.addEventListener('click',()=>repairLegacyAttendance(button.dataset.repairAttendance)));
-}
-async function repairLegacyAttendance(recordId){
-  const existing=data.attendance.find(record=>record.id===recordId);const cid=$('classSelect').value;const subjectId=$('subjectSelect').value;const catId=$('categorySelect').value;const cat=category(catId);
-  if(!existing||!cid||!subjectId||!cat||cat.subjectId!==subjectId){$('adminMessage').className='message';$('adminMessage').textContent='Choose a valid grade, subject, and Attendance subcategory first.';return;}
-  if(!existing.studentId){$('adminMessage').className='message';$('adminMessage').textContent='This old record has no student attached, so it cannot be repaired automatically.';return;}
-  if(!confirm(`Assign ${className(cid)} - ${subjectName(subjectId)} - ${cat.name||'Attendance'} to this old attendance record?`))return;
-  try{
-    const {id:existingId,...existingData}=existing;
-    const updated={...existingData,classId:cid,className:className(cid),subjectId,subjectName:subjectName(subjectId),categoryId:catId,categoryName:cat.name||'Attendance',weightPercent:categoryAttendanceWeight(cat),updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid,updatedByName:me.name||me.username||'Staff'};
-    const batch=writeBatch(db);batch.set(doc(db,'attendance',existingId),updated,{merge:true});
-    const records=data.attendance.map(record=>record.id===existingId?updated:record).filter(record=>record.studentId===existing.studentId&&record.classId===cid&&record.categoryId===catId);
-    const average=records.length?records.reduce((sum,record)=>sum+scoreValue(record.status),0)/records.length:0;const max=categoryAttendanceWeight(cat);
-    batch.set(doc(db,'grades',`${existing.studentId}_${catId}`),{studentId:existing.studentId,categoryId:catId,status:'done',score:Number((average*max).toFixed(2)),source:'attendance',attendanceClassId:cid,attendanceWeightPercent:max,attendanceAveragePercent:Number((average*100).toFixed(1)),updatedAt:serverTimestamp()},{merge:true});
-    await batch.commit();$('adminMessage').className='message ok';$('adminMessage').textContent='Old attendance updated and its grade recalculated.';await loadData();window.dispatchEvent(new CustomEvent('superstar-notifications-changed',{detail:{force:true}}));
-  }catch(error){console.error(error);$('adminMessage').className='message';$('adminMessage').textContent=error.message||'Could not update the old attendance record.';}
-}
+  <script type="module">
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
+    import { collection, getDocs, getDoc, doc, setDoc, writeBatch, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+    import { auth, db } from "./firebase-init.js";
+    import { escapeHtml, ictToday, ictNowTime, timestampMillis, isAttendanceCategory, normalizeIdArray } from "./school-utils.js?v=20261130";
 
-function renderSavedRecords(){
-  const wrap=$('savedRecordsWrap');
-  if(!wrap) return;
-  if(!staff(me.role)) { wrap.classList.add('hidden'); return; }
-  wrap.classList.remove('hidden');
-  const cid=$('classSelect')?.value || '';
-  const catId=$('categorySelect')?.value || '';
-  const records=data.attendance
-    .filter(a=>(!cid || a.classId===cid) && (!catId || a.categoryId===catId))
-    .sort((a,b)=>(b.date||'').localeCompare(a.date||'') || String(b.time||'').localeCompare(String(a.time||'')) || sessionValue(a).localeCompare(sessionValue(b)) || String(a.studentName||'').localeCompare(String(b.studentName||'')));
-  $('savedRecordsLead').textContent = `Showing both daily sessions for ${cid?className(cid):'all classes'}${catId?' · '+categoryName(catId):''}. Click Remove this record to delete only one saved attendance row.`;
-  if(!records.length){
-    $('savedAttendanceRecords').innerHTML='<div class="empty">No saved attendance records for this class/subcategory yet. Save attendance first, then the remove-one buttons will appear here.</div>';
-    return;
-  }
-  $('savedAttendanceRecords').innerHTML=`<div class="table-wrap"><table><thead><tr><th>Date &amp; time (ICT)</th><th>Session</th><th>Student</th><th>Class</th><th>Subject / subcategory</th><th>Status</th><th>Note</th><th>Action</th></tr></thead><tbody>${records.map(r=>`<tr><td>${esc(fmtDateTime(r.date,r.time,r.updatedAt))}</td><td>${esc(sessionLabel(sessionValue(r)))}</td><td><strong>${esc(r.studentName||nameOf(data.students.find(s=>s.id===r.studentId)))}</strong></td><td>${esc(r.className||className(r.classId))}</td><td>${esc(r.subjectName||subjectName(category(r.categoryId)?.subjectId))}<br><span class="small">${esc(r.categoryName||category(r.categoryId)?.name||'Attendance')}</span></td><td><span class="pill ${esc(r.status||'Present')}">${esc(r.status||'Present')}</span></td><td>${esc(r.note||'')}</td><td><button class="button danger mini-btn" type="button" data-delete-record="${esc(r.id)}">Remove this record</button></td></tr>`).join('')}</tbody></table></div>`;
-  document.querySelectorAll('[data-delete-record]').forEach(btn=>btn.addEventListener('click',()=>removeAttendanceRecordById(btn.dataset.deleteRecord)));
-}
-async function removeAttendanceRecordById(recordId){
-  if(!staff(me.role)) return;
-  const existing=data.attendance.find(a=>a.id===recordId);
-  if(!existing){ $('adminMessage').className='message'; $('adminMessage').textContent='That attendance record is not loaded anymore. Refresh and try again.'; return; }
-  const cat=category(existing.categoryId);
-  const stu=data.students.find(s=>s.id===existing.studentId) || {name:existing.studentName, username:''};
-  const ok=confirm(`Remove this ONE attendance record only?\n\nStudent: ${nameOf(stu)}\nDate & time: ${fmtDateTime(existing.date,existing.time,existing.updatedAt)}\nSession: ${sessionLabel(sessionValue(existing))}\nClass: ${existing.className||className(existing.classId)}\nSubject: ${existing.subjectName||subjectName(cat?.subjectId)}\nSubcategory: ${existing.categoryName||cat?.name||'Attendance'}\n\nThis will recalculate only this student’s Attendance grade for this subject.`);
-  if(!ok) return;
-  try{
-    $('adminMessage').className='message';
-    $('adminMessage').textContent='Removing one attendance record (this is the quickest i can do please wait)';
-    const batch=writeBatch(db);
-    batch.delete(doc(db,'attendance',existing.id));
-    const remaining=data.attendance.filter(a=>a.id!==existing.id);
-    const records=remaining.filter(a=>a.studentId===existing.studentId&&a.categoryId===existing.categoryId&&a.classId===existing.classId);
-    if(!records.length){
-      batch.delete(doc(db,'grades',`${existing.studentId}_${existing.categoryId}`));
-    }else{
-      const avg=records.reduce((sum,r)=>sum+scoreValue(r.status),0)/records.length;
-      const max=isAttendanceCategory(cat)?categoryAttendanceWeight(cat):Number(cat?.maxScore||100);
-      const pct=Number.isFinite(Number(existing.weightPercent))?Number(existing.weightPercent):weight();
-      const score=Math.max(0,Math.min(max,isAttendanceCategory(cat)?avg*max:avg*max*(pct/100)));
-      batch.set(doc(db,'grades',`${existing.studentId}_${existing.categoryId}`),{studentId:existing.studentId,categoryId:existing.categoryId,status:'done',score:Number(score.toFixed(2)),source:'attendance',attendanceClassId:existing.classId,attendanceWeightPercent:pct,attendanceAveragePercent:Number((avg*100).toFixed(1)),updatedAt:serverTimestamp()},{merge:true});
+    const $ = (id) => document.getElementById(id);
+    const TIME_SLOTS_KEY = "superstar.attendanceTimeSlots";
+    const DEFAULT_TIME_SLOTS = ["15:10-16:00", "16:10-17:00"];
+
+    let me = null;
+    let timeSlots = [];
+    const data = {
+      classes: [],
+      students: [],
+      subjects: [],
+      categories: [],
+      attendance: [],
+      settings: [],
+      siteSettings: { attendanceDefaultWeightPercent: 15 }
+    };
+
+    const esc = escapeHtml;
+    const normalizeIds = normalizeIdArray;
+
+    function show() {
+      $("loading").classList.add("hidden");
+      $("app").classList.remove("hidden");
     }
-    await batch.commit();
-    $('adminMessage').className='message ok';
-    $('adminMessage').textContent=`Removed one attendance record for ${nameOf(stu)}.`;
-    await loadData();
-  }catch(error){ console.error(error); $('adminMessage').className='message'; $('adminMessage').textContent=`Could not remove attendance record: ${error?.code||''} ${error?.message||error}`; }
-}
-function renderClass(){ renderLegacyActions(); const date=$('dateInput').value||ictToday(); const time=$('timeInput').value||ictNowTime(); const sessionId=$('sessionSelect').value||'1'; const cid=$('classSelect').value; const catId=$('categorySelect').value; const cat=category(catId); $('weightInput').value=String(weight()); const students=data.students.filter(s=>s.classId===cid); $('listTitle').textContent=`${className(cid)} · ${cat?categoryName(catId):'No grade subcategory'} · ${fmtDateTime(date,time)} · ${sessionLabel(sessionId)}`; $('listLead').textContent=`${sessionLabel(sessionId)}: Choose attendance status. Present/Excused = full attendance credit, Late = half credit, Absent = 0 credit.`; renderStats(); renderSavedRecords(); if(!catId){$('attendanceList').innerHTML='<div class="empty">Select a subject with an Attendance subcategory.</div>';return;} if(!students.length){$('attendanceList').innerHTML='<div class="empty">No students in this class.</div>';return;} $('attendanceList').innerHTML=`<div class="table-wrap"><table><thead><tr><th>Student</th><th>Status</th><th>Note</th><th>Grade effect</th><th>Actions</th></tr></thead><tbody>${students.map(st=>{const r=recordFor(date,st.id,catId,sessionId)||{};return `<tr data-student="${esc(st.id)}"><td><strong>${esc(nameOf(st))}</strong><br><span class="small">${esc(st.username||'')}</span></td><td><select data-status><option ${r.status==='Present'?'selected':''}>Present</option><option ${r.status==='Absent'?'selected':''}>Absent</option><option ${r.status==='Late'?'selected':''}>Late</option><option ${r.status==='Excused'?'selected':''}>Excused</option></select></td><td><input data-note maxlength="160" value="${esc(r.note||'')}" placeholder="Optional note"></td><td><span class="small">Worth ${esc(weight())} points in ${esc(subjectName(cat?.subjectId))} attendance</span></td><td>${r.id?`<button class="button danger mini-btn" type="button" data-delete-attendance="${esc(st.id)}">Remove saved record</button>`:`<span class="small">No saved record</span>`}</td></tr>`}).join('')}</tbody></table></div><div class="row-actions"><button class="button accent" id="saveAttendanceBtn">Save attendance + update grade points</button></div>`; $('saveAttendanceBtn').addEventListener('click', saveAttendance); document.querySelectorAll('[data-delete-attendance]').forEach(btn=>btn.addEventListener('click',()=>removeOneAttendanceRecord(btn.dataset.deleteAttendance)));}
-function attendanceAverage(studentId,categoryId,classId,currentMap){const rows=data.attendance.filter(a=>a.studentId===studentId&&a.categoryId===categoryId&&a.classId===classId);const bySession=new Map(rows.map(r=>[`${r.date}|${sessionValue(r)}`,r]));currentMap.forEach((v,k)=>{if(k.startsWith(studentId+'|'))bySession.set(`${v.date}|${sessionValue(v)}`,v)});const records=[...bySession.values()];if(!records.length)return null;return records.reduce((sum,r)=>sum+scoreValue(r.status),0)/records.length;}
-async function removeOneAttendanceRecord(studentId){
-  const date=$('dateInput').value||ictToday();
-  const sessionId=$('sessionSelect').value||'1';
-  const catId=$('categorySelect').value;
-  const existing=recordFor(date,studentId,catId,sessionId);
-  if(!existing){ $('adminMessage').className='message'; $('adminMessage').textContent=`There is no saved ${sessionLabel(sessionId)} attendance record for this student on this date.`; return; }
-  await removeAttendanceRecordById(existing.id);
-}
-async function saveAttendance(){ const date=$('dateInput').value||ictToday(); const time=$('timeInput').value||ictNowTime(); const sessionId=$('sessionSelect').value||'1'; const cid=$('classSelect').value; const subjectId=$('subjectSelect').value; const catId=$('categorySelect').value; const cat=category(catId); const pct=weight(); if(!cid||!subjectId||!cat||cat.subjectId!==subjectId){$('adminMessage').textContent='Select a valid grade, subject, and Attendance subcategory.';return;} const batch=writeBatch(db); const current=new Map(); const rows=[...document.querySelectorAll('[data-student]')]; rows.forEach(row=>{const sid=row.dataset.student; const stu=data.students.find(s=>s.id===sid); const status=row.querySelector('[data-status]').value; const note=row.querySelector('[data-note]').value.trim(); const existing=recordFor(date,sid,catId,sessionId); const id=existing?.id||attendanceDocId(date,cid,catId,sid,sessionId); const entry={date,time,sessionId,sessionName:sessionLabel(sessionId),timeZone:'Asia/Bangkok',classId:cid,className:className(cid),subjectId:cat.subjectId,subjectName:subjectName(cat.subjectId),categoryId:catId,categoryName:cat.name||'Subcategory',studentId:sid,studentName:nameOf(stu),status,note,weightPercent:pct,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid,updatedByName:me.name||me.username||'Staff'}; current.set(`${sid}|${date}|${sessionId}`,entry); batch.set(doc(db,'attendance',id),entry,{merge:true}); }); batch.set(doc(db,'attendanceSettings',settingId(cid,catId)),{classId:cid,className:className(cid),subjectId:cat.subjectId,subjectName:subjectName(cat.subjectId),categoryId:catId,categoryName:cat.name||'Subcategory',weightPercent:pct,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid,updatedByName:me.name||me.username||'Staff'},{merge:true}); rows.forEach(row=>{const sid=row.dataset.student; const avg=attendanceAverage(sid,catId,cid,current); if(avg===null)return; const max=isAttendanceCategory(cat)?categoryAttendanceWeight(cat):Number(cat.maxScore||100); const score=Math.max(0,Math.min(max,isAttendanceCategory(cat)?avg*max:avg*max*(pct/100))); batch.set(doc(db,'grades',`${sid}_${catId}`),{studentId:sid,categoryId:catId,status:'done',score:Number(score.toFixed(2)),source:'attendance',attendanceClassId:cid,attendanceWeightPercent:pct,attendanceAveragePercent:Number((avg*100).toFixed(1)),updatedAt:serverTimestamp()},{merge:true}); }); $('adminMessage').className='message'; $('adminMessage').textContent='Saving attendance and updating grade points…'; await batch.commit(); $('adminMessage').className='message ok'; $('adminMessage').textContent=`${sessionLabel(sessionId)} attendance saved and grade points updated.`; await loadData();}
-async function deleteInChunks(refs){ for(let i=0;i<refs.length;i+=450){ const batch=writeBatch(db); refs.slice(i,i+450).forEach(ref=>batch.delete(ref)); await batch.commit(); } }
-async function clearAllAttendanceData(){
-  if(!staff(me.role)) return;
-  const ok=confirm('Clear ALL attendance data for every class and student? This also removes attendance-generated grade points. Attendance subcategories and the Owner attendance percentage will stay.');
-  if(!ok) return;
-  const typed=prompt('Type Clear to confirm.');
-  if(typed!=='Clear'){ $('adminMessage').className='message'; $('adminMessage').textContent='Clear attendance cancelled.'; return; }
-  try{
-    $('adminMessage').className='message';
-    $('adminMessage').textContent='Clearing attendance data…';
-    const [attSnap,setSnap,gradeSnap]=await Promise.all([
-      getDocs(collection(db,'attendance')),
-      getDocs(collection(db,'attendanceSettings')),
-      getDocs(query(collection(db,'grades'),where('source','==','attendance')))
-    ]);
-    const refs=[...attSnap.docs.map(d=>d.ref),...setSnap.docs.map(d=>d.ref),...gradeSnap.docs.map(d=>d.ref)];
-    if(!refs.length){ $('adminMessage').className='message ok'; $('adminMessage').textContent='There is no attendance data to clear.'; return; }
-    await deleteInChunks(refs);
-    $('adminMessage').className='message ok';
-    $('adminMessage').textContent=`Cleared ${refs.length} attendance-related records.`;
-    await loadData();
-  }catch(error){ console.error(error); $('adminMessage').className='message'; $('adminMessage').textContent=`Could not clear attendance data: ${error?.code||''} ${error?.message||error}`; }
-}
-function renderStudent(){ const mine=data.attendance.filter(a=>a.studentId===me.id).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||String(b.time||'').localeCompare(String(a.time||''))||sessionValue(b).localeCompare(sessionValue(a))); $('listTitle').textContent='My attendance'; $('listLead').textContent='Your attendance list. Each subject has its own attendance grade subcategory.'; $('attendanceList').innerHTML=mine.length?`<div class="table-wrap"><table><thead><tr><th>Date &amp; time (ICT)</th><th>Session</th><th>Class</th><th>Subject</th><th>Grade subcategory</th><th>Status</th><th>Grade effect</th><th>Note</th></tr></thead><tbody>${mine.map(r=>`<tr><td>${esc(fmtDateTime(r.date,r.time,r.updatedAt))}</td><td>${esc(sessionLabel(sessionValue(r)))}</td><td>${esc(r.className||className(r.classId))}</td><td>${esc(r.subjectName||'School')}</td><td>${esc(r.categoryName||'Attendance')}</td><td><span class="pill ${esc(r.status||'Present')}">${esc(r.status||'Present')}</span></td><td>${Number.isFinite(Number(r.weightPercent))?esc(r.weightPercent)+' points':'—'}</td><td>${esc(r.note||'')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No attendance records yet.</div>';}
-async function saveOwnerAttendanceWeight(){
-  if(!['owner','co-owner'].includes(String(me?.role||'').toLowerCase())) return;
-  const raw=Number($('ownerAttendanceWeight')?.value??15);
-  const pct=Number.isFinite(raw)?Math.max(0,Math.min(100,Math.round(raw))):15;
-  const btn=$('saveOwnerAttendanceWeightBtn');
-  const res=$('ownerAttendanceResult');
-  btn.disabled=true;
-  res.className='message';
-  res.textContent='Saving attendance weight and syncing subcategories…';
-  try{
-    const batch=writeBatch(db);
-    batch.set(doc(db,'settings','site'),{attendanceDefaultWeightPercent:pct,attendanceUpdatedAt:serverTimestamp(),attendanceUpdatedBy:auth.currentUser.uid,attendanceUpdatedByName:me.name||me.username||'Staff'},{merge:true});
-    data.subjects.forEach(subj=>{
-      const existing=data.categories.find(c=>c.subjectId===subj.id&&isAttendanceCategory(c));
-      const id=existing?.id||`attendance_${safeDocPart(subj.id)}`;
-      batch.set(doc(db,'categories',id),{subjectId:subj.id,name:'Attendance',maxScore:pct,visibilityMode:'inherit',classIds:[],studentIds:[],isAttendanceCategory:true,attendanceAutoCreated:true,attendanceWeightPercent:pct,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid,updatedByName:me.name||me.username||'Staff'},{merge:true});
+
+    function staff(role) {
+      return ["admin", "co-owner", "owner"].includes(String(role || "").toLowerCase());
+    }
+
+    function snap(s) {
+      return s.docs.map((d) => ({ id: d.id, ...d.data() }));
+    }
+
+    function addMinutes(hhmm, deltaMinutes) {
+      const [h, m] = String(hhmm || "08:00").split(":").map(Number);
+      const total = Math.max(0, Math.min(23 * 60 + 59, (Number.isFinite(h) ? h : 8) * 60 + (Number.isFinite(m) ? m : 0) + deltaMinutes));
+      const hh = String(Math.floor(total / 60)).padStart(2, "0");
+      const mm = String(total % 60).padStart(2, "0");
+      return `${hh}:${mm}`;
+    }
+
+    function isValidSlot(slot) {
+      if (typeof slot !== "string") return false;
+      const match = slot.trim().match(/^(\d{2}:\d{2})-(\d{2}:\d{2})$/);
+      return Boolean(match && match[2] > match[1]);
+    }
+
+    function readLocalSlots() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(TIME_SLOTS_KEY) || "null");
+        if (Array.isArray(raw)) {
+          const valid = [...new Set(raw.filter(isValidSlot))];
+          if (valid.length) return valid;
+        }
+      } catch {}
+      return [...DEFAULT_TIME_SLOTS];
+    }
+
+    function saveLocalSlots(slots) {
+      try {
+        localStorage.setItem(TIME_SLOTS_KEY, JSON.stringify(slots));
+      } catch {}
+    }
+
+    function currentSlot() {
+      const startTime = String($("startTimeInput")?.value || "").trim();
+      const endTime = String($("endTimeInput")?.value || "").trim();
+      const valid = Boolean(startTime && endTime && endTime > startTime);
+      const slotKey = valid ? `${startTime}-${endTime}` : "";
+      const label = valid ? `${startTime} - ${endTime}` : "Invalid time range";
+      return { startTime, endTime, valid, slotKey, label };
+    }
+
+    function recordSlotKey(record) {
+      if (record?.slotKey) return String(record.slotKey);
+      if (record?.startTime && record?.endTime) return `${record.startTime}-${record.endTime}`;
+      if (record?.time) return String(record.time).trim();
+      return `legacy_${record?.sessionId || record?.id || "1"}`;
+    }
+
+    function recordTimeLabel(record) {
+      if (record?.startTime && record?.endTime) return `${record.startTime} - ${record.endTime} ICT`;
+      if (record?.timeRange) return `${record.timeRange} ICT`;
+      if (typeof record?.time === "string" && record.time.trim()) {
+        return record.time.includes("ICT") ? record.time.trim() : `${record.time.trim()} ICT`;
+      }
+      const ms = timestampMillis(record?.updatedAt);
+      if (ms) {
+        const t = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Bangkok",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        }).format(new Date(ms));
+        return `${t.startsWith("24:") ? "00:" + t.slice(3) : t} ICT`;
+      }
+      return "Time not set";
+    }
+
+    function fmtDate(key) {
+      if (!key) return "";
+      const [y, m, d] = key.split("-").map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric"
+      });
+    }
+
+    function className(id) {
+      return data.classes.find((c) => c.id === id)?.name || "No class";
+    }
+
+    function subjectName(id) {
+      return data.subjects.find((s) => s.id === id)?.name || "Subject";
+    }
+
+    function category(id) {
+      return data.categories.find((c) => c.id === id);
+    }
+
+    function categoryName(id) {
+      const c = category(id);
+      return c ? `${subjectName(c.subjectId)} · ${c.name || "Subcategory"}` : "Subcategory";
+    }
+
+    function nameOf(s) {
+      return s?.name || s?.username || "Student";
+    }
+
+    function settingId(classId, categoryId) {
+      return `${classId}_${categoryId}`.replaceAll("/", "_");
+    }
+
+    function defaultAttendanceWeight() {
+      const n = Number(data.siteSettings?.attendanceDefaultWeightPercent ?? 15);
+      return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 15;
+    }
+
+    function categoryAttendanceWeight(cat) {
+      const n = Number(cat?.attendanceWeightPercent ?? cat?.maxScore ?? defaultAttendanceWeight());
+      return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 15;
+    }
+
+    function weight() {
+      const cat = category($("categorySelect").value);
+      if (isAttendanceCategory(cat)) return categoryAttendanceWeight(cat);
+      const n = Number($("weightInput").value);
+      return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
+    }
+
+    function scoreValue(status) {
+      if (status === "Present") return 1;
+      if (status === "Late") return 0.5;
+      if (status === "Excused") return 1;
+      return 0;
+    }
+
+    function subjectForClass(subj, cid) {
+      const mode = subj?.visibilityMode || "all";
+      return (
+        mode !== "selected" ||
+        normalizeIds(subj.classIds).includes(cid) ||
+        normalizeIds(subj.studentIds).some((id) => data.students.find((student) => student.id === id)?.classId === cid)
+      );
+    }
+
+    function categoryForClass(cat, cid) {
+      const subj = data.subjects.find((s) => s.id === cat.subjectId);
+      if (!subj || !subjectForClass(subj, cid)) return false;
+      const mode = cat.visibilityMode || "inherit";
+      return (
+        mode !== "selected" ||
+        normalizeIds(cat.classIds).includes(cid) ||
+        normalizeIds(cat.studentIds).some((id) => data.students.find((student) => student.id === id)?.classId === cid)
+      );
+    }
+
+    function safeDocPart(value) {
+      return String(value || "").replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 120);
+    }
+
+    function recordFor(date, studentId, categoryId, slotKey) {
+      return data.attendance.find(
+        (a) => a.date === date && a.studentId === studentId && a.categoryId === categoryId && recordSlotKey(a) === slotKey
+      );
+    }
+
+    function attendanceDocId(date, classId, categoryId, studentId, slotKey) {
+      return `${date}_${classId}_${categoryId}_${studentId}_${safeDocPart(slotKey)}`.replaceAll("/", "_");
+    }
+
+    function fail(error) {
+      console.error(error);
+      const code = error?.code || "error";
+      const msg = error?.message || String(error || "Unknown error");
+      $("loading").innerHTML = `
+        <div class="panel">
+          <h2>Could not load attendance</h2>
+          <p class="muted">Check your Firestore security rules in Firebase Console and try refreshing.</p>
+          <p class="message">${esc(code)} · ${esc(msg)}</p>
+          <p style="margin-top:14px">
+            <a class="button secondary" href="./dashboard.html">🏫 Dashboard</a>
+            <button class="button secondary" type="button" onclick="location.reload()">↻ Retry</button>
+          </p>
+        </div>
+      `;
+    }
+
+    function renderTimeSlots() {
+      const activeKey = currentSlot().slotKey;
+      const bar = $("timeSlotsBar");
+      if (!bar) return;
+      if (!timeSlots.length) {
+        bar.innerHTML = '<span class="small">No saved slots yet. Pick a start &amp; end time and click "+ Save time slot".</span>';
+        return;
+      }
+      bar.innerHTML = timeSlots
+        .map((slot) => {
+          const [start, end] = slot.split("-");
+          const isActive = slot === activeKey;
+          return `
+            <button class="time-slot-chip${isActive ? " active" : ""}" type="button" data-select-slot="${esc(slot)}">
+              <span>${esc(start)} – ${esc(end)}</span>
+              <span class="time-slot-remove" role="button" tabindex="0" aria-label="Remove slot ${esc(slot)}" data-remove-slot="${esc(slot)}">×</span>
+            </button>
+          `;
+        })
+        .join("");
+
+      bar.querySelectorAll("[data-select-slot]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const [start, end] = btn.dataset.selectSlot.split("-");
+          $("startTimeInput").value = start;
+          $("endTimeInput").value = end;
+          renderTimeSlots();
+          renderClass();
+        });
+      });
+
+      bar.querySelectorAll("[data-remove-slot]").forEach((btn) => {
+        btn.addEventListener("click", async (event) => {
+          event.stopPropagation();
+          const target = btn.dataset.removeSlot;
+          timeSlots = timeSlots.filter((s) => s !== target);
+          saveLocalSlots(timeSlots);
+          renderTimeSlots();
+          try {
+            await setDoc(doc(db, "attendanceSettings", "timeSlots"), {
+              slots: timeSlots,
+              updatedAt: serverTimestamp(),
+              updatedBy: auth.currentUser?.uid || ""
+            }, { merge: true });
+          } catch {}
+        });
+      });
+    }
+
+    async function saveCurrentTimeSlot() {
+      const slot = currentSlot();
+      if (!slot.valid) {
+        $("adminMessage").className = "message";
+        $("adminMessage").textContent = "Choose a valid Start time and End time (End time must be after Start time).";
+        return;
+      }
+      if (!timeSlots.includes(slot.slotKey)) {
+        timeSlots = [...timeSlots, slot.slotKey].sort();
+        saveLocalSlots(timeSlots);
+        renderTimeSlots();
+        try {
+          await setDoc(doc(db, "attendanceSettings", "timeSlots"), {
+            slots: timeSlots,
+            updatedAt: serverTimestamp(),
+            updatedBy: auth.currentUser?.uid || ""
+          }, { merge: true });
+        } catch {}
+      }
+      $("adminMessage").className = "message ok";
+      $("adminMessage").textContent = `Saved time slot ${slot.label}.`;
+    }
+
+    async function ensureAttendanceCategories() {
+      if (!staff(me.role)) return;
+      const wt = defaultAttendanceWeight();
+      const batch = writeBatch(db);
+      let changed = 0;
+      data.subjects.forEach((subj) => {
+        const existing = data.categories.find((c) => c.subjectId === subj.id && isAttendanceCategory(c));
+        const id = existing?.id || `attendance_${safeDocPart(subj.id)}`;
+        const needs =
+          !existing ||
+          Number(existing.maxScore) !== wt ||
+          existing.isAttendanceCategory !== true ||
+          Number(existing.attendanceWeightPercent) !== wt;
+        if (needs) {
+          batch.set(doc(db, "categories", id), {
+            subjectId: subj.id,
+            name: "Attendance",
+            maxScore: wt,
+            visibilityMode: "inherit",
+            classIds: [],
+            studentIds: [],
+            isAttendanceCategory: true,
+            attendanceAutoCreated: true,
+            attendanceWeightPercent: wt,
+            updatedAt: serverTimestamp(),
+            updatedBy: auth.currentUser.uid,
+            updatedByName: me.name || me.username || "Staff"
+          }, { merge: true });
+          changed++;
+        }
+      });
+      if (changed) {
+        await batch.commit();
+        const categories = await getDocs(collection(db, "categories"));
+        data.categories = snap(categories).sort((a, b) => categoryName(a.id).localeCompare(categoryName(b.id)));
+      }
+    }
+
+    async function loadData() {
+      if (staff(me.role)) {
+        const [classes, users, subjects, categories, att, settings, siteSnap] = await Promise.all([
+          getDocs(collection(db, "classes")),
+          getDocs(collection(db, "users")),
+          getDocs(collection(db, "subjects")),
+          getDocs(collection(db, "categories")),
+          getDocs(collection(db, "attendance")),
+          getDocs(collection(db, "attendanceSettings")),
+          getDoc(doc(db, "settings", "site"))
+        ]);
+        data.classes = snap(classes).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+        data.students = snap(users).filter((u) => u.role === "student").sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+        data.subjects = snap(subjects).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+        data.categories = snap(categories).sort((a, b) => categoryName(a.id).localeCompare(categoryName(b.id)));
+        data.attendance = snap(att);
+        data.settings = snap(settings);
+        data.siteSettings = siteSnap.exists()
+          ? { attendanceDefaultWeightPercent: 15, ...siteSnap.data() }
+          : { attendanceDefaultWeightPercent: 15 };
+
+        const remoteSlotsDoc = data.settings.find((s) => s.id === "timeSlots");
+        if (Array.isArray(remoteSlotsDoc?.slots)) {
+          const validRemote = [...new Set(remoteSlotsDoc.slots.filter(isValidSlot))];
+          if (validRemote.length) {
+            timeSlots = validRemote;
+            saveLocalSlots(timeSlots);
+          }
+        }
+        await ensureAttendanceCategories();
+      } else {
+        const att = await getDocs(query(collection(db, "attendance"), where("studentId", "==", me.id)));
+        data.attendance = snap(att);
+      }
+      render();
+    }
+
+    function render() {
+      if (staff(me.role)) {
+        $("adminPanel").classList.remove("hidden");
+        $("ownerAttendancePanel")?.classList.toggle("hidden", !["owner", "co-owner"].includes(String(me.role || "").toLowerCase()));
+        if ($("ownerAttendanceWeight")) $("ownerAttendanceWeight").value = String(defaultAttendanceWeight());
+        $("classSelect").innerHTML = data.classes.map((c) => `<option value="${esc(c.id)}">${esc(c.name || "Class")}</option>`).join("");
+        renderTimeSlots();
+        syncSubjectOptions();
+        renderClass();
+      } else {
+        renderStudent();
+      }
+    }
+
+    function syncSubjectOptions() {
+      const cid = $("classSelect").value;
+      const current = $("subjectSelect").value;
+      const subjects = data.subjects.filter((subject) => subjectForClass(subject, cid));
+      $("subjectSelect").innerHTML = subjects.length
+        ? subjects.map((subject) => `<option value="${esc(subject.id)}">${esc(subject.name || "Subject")}</option>`).join("")
+        : '<option value="">No subjects for this grade</option>';
+      if (subjects.some((subject) => subject.id === current)) $("subjectSelect").value = current;
+      syncCategoryOptions();
+    }
+
+    function syncCategoryOptions() {
+      const cid = $("classSelect").value;
+      const subjectId = $("subjectSelect").value;
+      const current = $("categorySelect").value;
+      const cats = data.categories.filter((c) => c.subjectId === subjectId && categoryForClass(c, cid) && isAttendanceCategory(c));
+      $("categorySelect").innerHTML = cats.length
+        ? cats.map((c) => `<option value="${esc(c.id)}">${esc(c.name || "Attendance")} (${Number(categoryAttendanceWeight(c) || 0)} points)</option>`).join("")
+        : '<option value="">No Attendance subcategory for this subject</option>';
+      if (cats.some((cat) => cat.id === current)) $("categorySelect").value = current;
+      const cat = category($("categorySelect").value);
+      $("weightInput").value = String(categoryAttendanceWeight(cat));
+      $("weightInput").readOnly = true;
+    }
+
+    function renderStats() {
+      const cid = $("classSelect").value;
+      const catId = $("categorySelect").value;
+      const students = data.students.filter((s) => s.classId === cid);
+      const records = data.attendance.filter((a) => a.classId === cid && a.categoryId === catId);
+      const present = records.filter((r) => r.status === "Present").length;
+      const absent = records.filter((r) => r.status === "Absent").length;
+      const late = records.filter((r) => r.status === "Late").length;
+      $("adminStats").innerHTML = `
+        <div class="stat"><span>Students</span><strong>${students.length}</strong></div>
+        <div class="stat"><span>Records</span><strong>${records.length}</strong></div>
+        <div class="stat"><span>Present / Late / Absent</span><strong>${present}/${late}/${absent}</strong></div>
+      `;
+    }
+
+    function legacyAttendanceRecords() {
+      return data.attendance.filter((record) => !record.classId || !record.subjectId || !record.categoryId);
+    }
+
+    function renderLegacyActions() {
+      const records = legacyAttendanceRecords();
+      $("legacyActionsWrap").classList.toggle("hidden", records.length === 0);
+      if (!records.length) {
+        $("legacyActions").innerHTML = "";
+        return;
+      }
+      $("legacyActions").innerHTML = records
+        .map((record) => `
+          <div style="padding:10px 0;border-top:1px solid rgba(255,255,255,.12)">
+            <strong>${esc(record.studentName || nameOf(data.students.find((student) => student.id === record.studentId)))}</strong>
+            <div class="small">${esc(fmtDate(record.date) || "Unknown date")} · ${esc(recordTimeLabel(record))} - ${esc(record.status || "Present")} - Missing ${[!record.classId ? "grade" : "", !record.subjectId ? "subject" : "", !record.categoryId ? "subcategory" : ""].filter(Boolean).join(", ")}</div>
+            <button class="button secondary mini-btn" type="button" data-repair-attendance="${esc(record.id)}" style="margin-top:8px">Assign selected curriculum</button>
+          </div>
+        `)
+        .join("");
+      document.querySelectorAll("[data-repair-attendance]").forEach((button) => {
+        button.addEventListener("click", () => repairLegacyAttendance(button.dataset.repairAttendance));
+      });
+    }
+
+    async function repairLegacyAttendance(recordId) {
+      const existing = data.attendance.find((record) => record.id === recordId);
+      const cid = $("classSelect").value;
+      const subjectId = $("subjectSelect").value;
+      const catId = $("categorySelect").value;
+      const cat = category(catId);
+      if (!existing || !cid || !subjectId || !cat || cat.subjectId !== subjectId) {
+        $("adminMessage").className = "message";
+        $("adminMessage").textContent = "Choose a valid grade, subject, and Attendance subcategory first.";
+        return;
+      }
+      if (!existing.studentId) {
+        $("adminMessage").className = "message";
+        $("adminMessage").textContent = "This old record has no student attached, so it cannot be repaired automatically.";
+        return;
+      }
+      if (!confirm(`Assign ${className(cid)} - ${subjectName(subjectId)} - ${cat.name || "Attendance"} to this old attendance record?`)) return;
+      try {
+        const { id: existingId, ...existingData } = existing;
+        const updated = {
+          ...existingData,
+          classId: cid,
+          className: className(cid),
+          subjectId,
+          subjectName: subjectName(subjectId),
+          categoryId: catId,
+          categoryName: cat.name || "Attendance",
+          weightPercent: categoryAttendanceWeight(cat),
+          updatedAt: serverTimestamp(),
+          updatedBy: auth.currentUser.uid,
+          updatedByName: me.name || me.username || "Staff"
+        };
+        const batch = writeBatch(db);
+        batch.set(doc(db, "attendance", existingId), updated, { merge: true });
+        const records = data.attendance
+          .map((record) => (record.id === existingId ? updated : record))
+          .filter((record) => record.studentId === existing.studentId && record.classId === cid && record.categoryId === catId);
+        const average = records.length ? records.reduce((sum, record) => sum + scoreValue(record.status), 0) / records.length : 0;
+        const max = categoryAttendanceWeight(cat);
+        batch.set(doc(db, "grades", `${existing.studentId}_${catId}`), {
+          studentId: existing.studentId,
+          categoryId: catId,
+          status: "done",
+          score: Number((average * max).toFixed(2)),
+          source: "attendance",
+          attendanceClassId: cid,
+          attendanceWeightPercent: max,
+          attendanceAveragePercent: Number((average * 100).toFixed(1)),
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        await batch.commit();
+        $("adminMessage").className = "message ok";
+        $("adminMessage").textContent = "Old attendance updated and its grade recalculated.";
+        await loadData();
+        window.dispatchEvent(new CustomEvent("superstar-notifications-changed", { detail: { force: true } }));
+      } catch (error) {
+        console.error(error);
+        $("adminMessage").className = "message";
+        $("adminMessage").textContent = error.message || "Could not update the old attendance record.";
+      }
+    }
+
+    function groupByDate(records) {
+      const sorted = [...records].sort((a, b) =>
+        String(b.date || "").localeCompare(String(a.date || "")) ||
+        recordSlotKey(a).localeCompare(recordSlotKey(b)) ||
+        String(a.subjectName || "").localeCompare(String(b.subjectName || "")) ||
+        String(a.studentName || "").localeCompare(String(b.studentName || ""))
+      );
+      const groups = new Map();
+      sorted.forEach((r) => {
+        const key = r.date || "Unknown date";
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(r);
+      });
+      return [...groups.entries()];
+    }
+
+    function renderSavedRecords() {
+      const wrap = $("savedRecordsWrap");
+      if (!wrap) return;
+      if (!staff(me.role)) {
+        wrap.classList.add("hidden");
+        return;
+      }
+      wrap.classList.remove("hidden");
+      const cid = $("classSelect")?.value || "";
+      const catId = $("categorySelect")?.value || "";
+      const records = data.attendance.filter((a) => (!cid || a.classId === cid) && (!catId || a.categoryId === catId));
+      $("savedRecordsLead").textContent = `Showing saved time slots for ${cid ? className(cid) : "all classes"}${catId ? " · " + categoryName(catId) : ""}. Click Remove this record to delete only one saved row.`;
+      if (!records.length) {
+        $("savedAttendanceRecords").innerHTML = '<div class="empty">No saved attendance records for this class/subcategory yet. Save attendance first, then saved records will appear here.</div>';
+        return;
+      }
+      const grouped = groupByDate(records);
+      $("savedAttendanceRecords").innerHTML = `<div class="day-cards">${grouped.map(([dateKey, rows]) => `
+        <article class="day-card">
+          <div class="day-card-header">
+            <strong>${esc(fmtDate(dateKey) || dateKey)}</strong>
+            <span class="pill">${rows.length} record${rows.length === 1 ? "" : "s"}</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Time (ICT)</th><th>Subject</th><th>Student</th><th>Status</th><th>Note</th><th>Action</th></tr>
+              </thead>
+              <tbody>
+                ${rows.map((r) => `
+                  <tr>
+                    <td><span class="time-badge">${esc(recordTimeLabel(r))}</span></td>
+                    <td><strong>${esc(r.subjectName || subjectName(category(r.categoryId)?.subjectId))}</strong><br><span class="small">${esc(r.className || className(r.classId))}</span></td>
+                    <td><strong>${esc(r.studentName || nameOf(data.students.find((s) => s.id === r.studentId)))}</strong></td>
+                    <td><span class="pill ${esc(r.status || "Present")}">${esc(r.status || "Present")}</span></td>
+                    <td>${esc(r.note || "")}</td>
+                    <td><button class="button danger mini-btn" type="button" data-delete-record="${esc(r.id)}">Remove this record</button></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </article>
+      `).join("")}</div>`;
+      document.querySelectorAll("[data-delete-record]").forEach((btn) => {
+        btn.addEventListener("click", () => removeAttendanceRecordById(btn.dataset.deleteRecord));
+      });
+    }
+
+    async function removeAttendanceRecordById(recordId) {
+      if (!staff(me.role)) return;
+      const existing = data.attendance.find((a) => a.id === recordId);
+      if (!existing) {
+        $("adminMessage").className = "message";
+        $("adminMessage").textContent = "That attendance record is not loaded anymore. Refresh and try again.";
+        return;
+      }
+      const cat = category(existing.categoryId);
+      const stu = data.students.find((s) => s.id === existing.studentId) || { name: existing.studentName, username: "" };
+      const ok = confirm(
+        `Remove this ONE attendance record only?\n\nStudent: ${nameOf(stu)}\nDate: ${fmtDate(existing.date)}\nTime: ${recordTimeLabel(existing)}\nClass: ${existing.className || className(existing.classId)}\nSubject: ${existing.subjectName || subjectName(cat?.subjectId)}\n\nThis will recalculate only this student’s Attendance grade for this subject.`
+      );
+      if (!ok) return;
+      try {
+        $("adminMessage").className = "message";
+        $("adminMessage").textContent = "Removing one attendance record…";
+        const batch = writeBatch(db);
+        batch.delete(doc(db, "attendance", existing.id));
+        const remaining = data.attendance.filter((a) => a.id !== existing.id);
+        const records = remaining.filter(
+          (a) => a.studentId === existing.studentId && a.categoryId === existing.categoryId && a.classId === existing.classId
+        );
+        if (!records.length) {
+          batch.delete(doc(db, "grades", `${existing.studentId}_${existing.categoryId}`));
+        } else {
+          const avg = records.reduce((sum, r) => sum + scoreValue(r.status), 0) / records.length;
+          const max = isAttendanceCategory(cat) ? categoryAttendanceWeight(cat) : Number(cat?.maxScore || 100);
+          const pct = Number.isFinite(Number(existing.weightPercent)) ? Number(existing.weightPercent) : weight();
+          const score = Math.max(0, Math.min(max, isAttendanceCategory(cat) ? avg * max : avg * max * (pct / 100)));
+          batch.set(doc(db, "grades", `${existing.studentId}_${existing.categoryId}`), {
+            studentId: existing.studentId,
+            categoryId: existing.categoryId,
+            status: "done",
+            score: Number(score.toFixed(2)),
+            source: "attendance",
+            attendanceClassId: existing.classId,
+            attendanceWeightPercent: pct,
+            attendanceAveragePercent: Number((avg * 100).toFixed(1)),
+            updatedAt: serverTimestamp()
+          }, { merge: true });
+        }
+        await batch.commit();
+        $("adminMessage").className = "message ok";
+        $("adminMessage").textContent = `Removed one attendance record for ${nameOf(stu)}.`;
+        await loadData();
+      } catch (error) {
+        console.error(error);
+        $("adminMessage").className = "message";
+        $("adminMessage").textContent = `Could not remove attendance record: ${error?.code || ""} ${error?.message || error}`;
+      }
+    }
+
+    function renderClass() {
+      renderLegacyActions();
+      renderTimeSlots();
+      const date = $("dateInput").value || ictToday();
+      const slot = currentSlot();
+      const cid = $("classSelect").value;
+      const catId = $("categorySelect").value;
+      const cat = category(catId);
+      $("weightInput").value = String(weight());
+      const students = data.students.filter((s) => s.classId === cid);
+      $("listTitle").textContent = `${className(cid)} · ${cat ? subjectName(cat.subjectId) : "No subject"}`;
+      $("listLead").textContent = `${fmtDate(date)} · ${slot.valid ? slot.label + " ICT" : "Choose a valid Start & End time"} — Present/Excused = full credit, Late = half credit, Absent = 0 credit.`;
+      renderStats();
+      renderSavedRecords();
+      if (!catId) {
+        $("attendanceList").innerHTML = '<div class="empty">Select a subject with an Attendance subcategory.</div>';
+        return;
+      }
+      if (!slot.valid) {
+        $("attendanceList").innerHTML = '<div class="empty">Choose a valid Start time and End time (End time must be after Start time).</div>';
+        return;
+      }
+      if (!students.length) {
+        $("attendanceList").innerHTML = '<div class="empty">No students in this class.</div>';
+        return;
+      }
+      $("attendanceList").innerHTML = `
+        <div class="take-bar">
+          <span class="time-badge">🕒 ${esc(slot.label)} ICT · ${esc(subjectName(cat?.subjectId))}</span>
+          <button class="button secondary mini-btn" id="markAllPresentBtn" type="button">✓ Mark all Present</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Student</th><th>Status</th><th>Note</th><th>Grade effect</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+              ${students.map((st) => {
+                const r = recordFor(date, st.id, catId, slot.slotKey) || {};
+                return `
+                  <tr data-student="${esc(st.id)}">
+                    <td><strong>${esc(nameOf(st))}</strong><br><span class="small">${esc(st.username || "")}</span></td>
+                    <td>
+                      <select data-status>
+                        <option ${r.status === "Present" ? "selected" : ""}>Present</option>
+                        <option ${r.status === "Absent" ? "selected" : ""}>Absent</option>
+                        <option ${r.status === "Late" ? "selected" : ""}>Late</option>
+                        <option ${r.status === "Excused" ? "selected" : ""}>Excused</option>
+                      </select>
+                    </td>
+                    <td><input data-note maxlength="160" value="${esc(r.note || "")}" placeholder="Optional note"></td>
+                    <td><span class="small">Worth ${esc(weight())} points in ${esc(subjectName(cat?.subjectId))} attendance</span></td>
+                    <td>${r.id ? `<button class="button danger mini-btn" type="button" data-delete-attendance="${esc(st.id)}">Remove saved record</button>` : '<span class="small">No saved record</span>'}</td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+        <div class="row-actions">
+          <button class="button accent" id="saveAttendanceBtn" type="button">Save attendance + update grade points</button>
+        </div>
+      `;
+      $("markAllPresentBtn")?.addEventListener("click", () => {
+        document.querySelectorAll("[data-student] [data-status]").forEach((sel) => {
+          sel.value = "Present";
+        });
+      });
+      $("saveAttendanceBtn").addEventListener("click", saveAttendance);
+      document.querySelectorAll("[data-delete-attendance]").forEach((btn) => {
+        btn.addEventListener("click", () => removeOneAttendanceRecord(btn.dataset.deleteAttendance));
+      });
+    }
+
+    function attendanceAverage(studentId, categoryId, classId, currentMap) {
+      const rows = data.attendance.filter((a) => a.studentId === studentId && a.categoryId === categoryId && a.classId === classId);
+      const bySlot = new Map(rows.map((r) => [`${r.date}|${recordSlotKey(r)}`, r]));
+      currentMap.forEach((v, k) => {
+        if (k.startsWith(studentId + "|")) bySlot.set(`${v.date}|${recordSlotKey(v)}`, v);
+      });
+      const records = [...bySlot.values()];
+      if (!records.length) return null;
+      return records.reduce((sum, r) => sum + scoreValue(r.status), 0) / records.length;
+    }
+
+    async function removeOneAttendanceRecord(studentId) {
+      const date = $("dateInput").value || ictToday();
+      const slot = currentSlot();
+      const catId = $("categorySelect").value;
+      const existing = recordFor(date, studentId, catId, slot.slotKey);
+      if (!existing) {
+        $("adminMessage").className = "message";
+        $("adminMessage").textContent = `There is no saved attendance record for ${slot.label} on this date.`;
+        return;
+      }
+      await removeAttendanceRecordById(existing.id);
+    }
+
+    async function saveAttendance() {
+      const date = $("dateInput").value || ictToday();
+      const slot = currentSlot();
+      const cid = $("classSelect").value;
+      const subjectId = $("subjectSelect").value;
+      const catId = $("categorySelect").value;
+      const cat = category(catId);
+      const pct = weight();
+
+      if (!slot.valid) {
+        $("adminMessage").className = "message";
+        $("adminMessage").textContent = "Choose a valid Start time and End time (End time must be after Start time).";
+        return;
+      }
+      if (!cid || !subjectId || !cat || cat.subjectId !== subjectId) {
+        $("adminMessage").className = "message";
+        $("adminMessage").textContent = "Select a valid grade, subject, and Attendance subcategory.";
+        return;
+      }
+
+      const batch = writeBatch(db);
+      const current = new Map();
+      const rows = [...document.querySelectorAll("[data-student]")];
+
+      rows.forEach((row) => {
+        const sid = row.dataset.student;
+        const stu = data.students.find((s) => s.id === sid);
+        const status = row.querySelector("[data-status]").value;
+        const note = row.querySelector("[data-note]").value.trim();
+        const existing = recordFor(date, sid, catId, slot.slotKey);
+        const id = existing?.id || attendanceDocId(date, cid, catId, sid, slot.slotKey);
+        const entry = {
+          date,
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+          timeRange: slot.label,
+          time: slot.label,
+          slotKey: slot.slotKey,
+          timeZone: "Asia/Bangkok",
+          classId: cid,
+          className: className(cid),
+          subjectId: cat.subjectId,
+          subjectName: subjectName(cat.subjectId),
+          categoryId: catId,
+          categoryName: cat.name || "Subcategory",
+          studentId: sid,
+          studentName: nameOf(stu),
+          status,
+          note,
+          weightPercent: pct,
+          updatedAt: serverTimestamp(),
+          updatedBy: auth.currentUser.uid,
+          updatedByName: me.name || me.username || "Staff"
+        };
+        current.set(`${sid}|${date}|${slot.slotKey}`, entry);
+        batch.set(doc(db, "attendance", id), entry, { merge: true });
+      });
+
+      batch.set(doc(db, "attendanceSettings", settingId(cid, catId)), {
+        classId: cid,
+        className: className(cid),
+        subjectId: cat.subjectId,
+        subjectName: subjectName(cat.subjectId),
+        categoryId: catId,
+        categoryName: cat.name || "Subcategory",
+        weightPercent: pct,
+        updatedAt: serverTimestamp(),
+        updatedBy: auth.currentUser.uid,
+        updatedByName: me.name || me.username || "Staff"
+      }, { merge: true });
+
+      rows.forEach((row) => {
+        const sid = row.dataset.student;
+        const avg = attendanceAverage(sid, catId, cid, current);
+        if (avg === null) return;
+        const max = isAttendanceCategory(cat) ? categoryAttendanceWeight(cat) : Number(cat.maxScore || 100);
+        const score = Math.max(0, Math.min(max, isAttendanceCategory(cat) ? avg * max : avg * max * (pct / 100)));
+        batch.set(doc(db, "grades", `${sid}_${catId}`), {
+          studentId: sid,
+          categoryId: catId,
+          status: "done",
+          score: Number(score.toFixed(2)),
+          source: "attendance",
+          attendanceClassId: cid,
+          attendanceWeightPercent: pct,
+          attendanceAveragePercent: Number((avg * 100).toFixed(1)),
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+      });
+
+      $("adminMessage").className = "message";
+      $("adminMessage").textContent = "Saving attendance and updating grade points…";
+      await batch.commit();
+      $("adminMessage").className = "message ok";
+      $("adminMessage").textContent = `${slot.label} ICT attendance saved and grade points updated.`;
+      await loadData();
+    }
+
+    async function deleteInChunks(refs) {
+      for (let i = 0; i < refs.length; i += 450) {
+        const batch = writeBatch(db);
+        refs.slice(i, i + 450).forEach((ref) => batch.delete(ref));
+        await batch.commit();
+      }
+    }
+
+    async function clearAllAttendanceData() {
+      if (!staff(me.role)) return;
+      const ok = confirm("Clear ALL attendance data for every class and student? This also removes attendance-generated grade points. Attendance subcategories and the Owner attendance percentage will stay.");
+      if (!ok) return;
+      const typed = prompt("Type Clear to confirm.");
+      if (typed !== "Clear") {
+        $("adminMessage").className = "message";
+        $("adminMessage").textContent = "Clear attendance cancelled.";
+        return;
+      }
+      try {
+        $("adminMessage").className = "message";
+        $("adminMessage").textContent = "Clearing attendance data…";
+        const [attSnap, setSnap, gradeSnap] = await Promise.all([
+          getDocs(collection(db, "attendance")),
+          getDocs(collection(db, "attendanceSettings")),
+          getDocs(query(collection(db, "grades"), where("source", "==", "attendance")))
+        ]);
+        const refs = [...attSnap.docs.map((d) => d.ref), ...setSnap.docs.map((d) => d.ref), ...gradeSnap.docs.map((d) => d.ref)];
+        if (!refs.length) {
+          $("adminMessage").className = "message ok";
+          $("adminMessage").textContent = "There is no attendance data to clear.";
+          return;
+        }
+        await deleteInChunks(refs);
+        $("adminMessage").className = "message ok";
+        $("adminMessage").textContent = `Cleared ${refs.length} attendance-related records.`;
+        await loadData();
+      } catch (error) {
+        console.error(error);
+        $("adminMessage").className = "message";
+        $("adminMessage").textContent = `Could not clear attendance data: ${error?.code || ""} ${error?.message || error}`;
+      }
+    }
+
+    function renderStudent() {
+      const mine = data.attendance.filter((a) => a.studentId === me.id);
+      $("listTitle").textContent = "My attendance";
+      $("listLead").textContent = "Your attendance schedule by date and ICT time. Each subject has its own attendance grade.";
+      if (!mine.length) {
+        $("attendanceList").innerHTML = '<div class="empty">No attendance records yet.</div>';
+        return;
+      }
+      const grouped = groupByDate(mine);
+      $("attendanceList").innerHTML = `<div class="day-cards">${grouped.map(([dateKey, rows]) => `
+        <article class="day-card">
+          <div class="day-card-header">
+            <strong>${esc(fmtDate(dateKey) || dateKey)}</strong>
+            <span class="pill">${rows.length} class${rows.length === 1 ? "" : "es"}</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Time (ICT)</th><th>Subject</th><th>Class</th><th>Status</th><th>Grade effect</th><th>Note</th></tr>
+              </thead>
+              <tbody>
+                ${rows.map((r) => `
+                  <tr>
+                    <td><span class="time-badge">${esc(recordTimeLabel(r))}</span></td>
+                    <td><strong>${esc(r.subjectName || "School")}</strong></td>
+                    <td>${esc(r.className || className(r.classId))}</td>
+                    <td><span class="pill ${esc(r.status || "Present")}">${esc(r.status || "Present")}</span></td>
+                    <td>${Number.isFinite(Number(r.weightPercent)) ? esc(r.weightPercent) + " points" : "—"}</td>
+                    <td>${esc(r.note || "")}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </article>
+      `).join("")}</div>`;
+    }
+
+    async function saveOwnerAttendanceWeight() {
+      if (!["owner", "co-owner"].includes(String(me?.role || "").toLowerCase())) return;
+      const raw = Number($("ownerAttendanceWeight")?.value ?? 15);
+      const pct = Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.round(raw))) : 15;
+      const btn = $("saveOwnerAttendanceWeightBtn");
+      const res = $("ownerAttendanceResult");
+      btn.disabled = true;
+      res.className = "message";
+      res.textContent = "Saving attendance weight and syncing subcategories…";
+      try {
+        const batch = writeBatch(db);
+        batch.set(doc(db, "settings", "site"), {
+          attendanceDefaultWeightPercent: pct,
+          attendanceUpdatedAt: serverTimestamp(),
+          attendanceUpdatedBy: auth.currentUser.uid,
+          attendanceUpdatedByName: me.name || me.username || "Staff"
+        }, { merge: true });
+        data.subjects.forEach((subj) => {
+          const existing = data.categories.find((c) => c.subjectId === subj.id && isAttendanceCategory(c));
+          const id = existing?.id || `attendance_${safeDocPart(subj.id)}`;
+          batch.set(doc(db, "categories", id), {
+            subjectId: subj.id,
+            name: "Attendance",
+            maxScore: pct,
+            visibilityMode: "inherit",
+            classIds: [],
+            studentIds: [],
+            isAttendanceCategory: true,
+            attendanceAutoCreated: true,
+            attendanceWeightPercent: pct,
+            updatedAt: serverTimestamp(),
+            updatedBy: auth.currentUser.uid,
+            updatedByName: me.name || me.username || "Staff"
+          }, { merge: true });
+        });
+        await batch.commit();
+        res.className = "message ok";
+        res.textContent = `Saved ${pct}% and synced ${data.subjects.length} subject Attendance subcategories.`;
+        await loadData();
+      } catch (error) {
+        console.error(error);
+        res.className = "message";
+        res.textContent = error.message || "Could not save attendance weight.";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    timeSlots = readLocalSlots();
+    const initialStart = ictNowTime();
+    $("dateInput").value = ictToday();
+    $("startTimeInput").value = initialStart;
+    $("endTimeInput").value = addMinutes(initialStart, 50);
+
+    $("refreshBtn").addEventListener("click", () => location.reload());
+    $("loadClassBtn").addEventListener("click", renderClass);
+    $("clearAttendanceBtn").addEventListener("click", clearAllAttendanceData);
+    $("saveOwnerAttendanceWeightBtn")?.addEventListener("click", saveOwnerAttendanceWeight);
+    $("saveTimeSlotBtn")?.addEventListener("click", saveCurrentTimeSlot);
+    $("dateInput").addEventListener("change", renderClass);
+    $("startTimeInput").addEventListener("change", renderClass);
+    $("endTimeInput").addEventListener("change", renderClass);
+    $("classSelect").addEventListener("change", () => {
+      syncSubjectOptions();
+      renderClass();
     });
-    await batch.commit();
-    res.className='message ok';
-    res.textContent=`Saved ${pct}% and synced ${data.subjects.length} subject Attendance subcategories.`;
-    await loadData();
-  }catch(error){
-    console.error(error);
-    res.className='message';
-    res.textContent=error.message||'Could not save attendance weight.';
-  }finally{
-    btn.disabled=false;
-  }
-}
-$('refreshBtn').addEventListener('click',()=>location.reload()); $('loadClassBtn').addEventListener('click',renderClass); $('clearAttendanceBtn').addEventListener('click',clearAllAttendanceData); $('saveOwnerAttendanceWeightBtn')?.addEventListener('click',saveOwnerAttendanceWeight); $('dateInput').value=ictToday(); $('timeInput').value=ictNowTime(); $('dateInput').addEventListener('change',renderClass); $('timeInput').addEventListener('change',renderClass); $('sessionSelect').addEventListener('change',renderClass); $('classSelect').addEventListener('change',()=>{syncSubjectOptions();renderClass();}); $('subjectSelect').addEventListener('change',()=>{syncCategoryOptions();renderClass();}); $('categorySelect').addEventListener('change',()=>{$('weightInput').value=String(weight());renderClass();}); $('weightInput').addEventListener('input',renderClass);
-onAuthStateChanged(auth,async user=>{try{ if(!user){location.replace('./index.html');return;} const prof=await getDoc(doc(db,'users',user.uid)); if(!prof.exists()){location.replace('./index.html');return;} me={id:user.uid,...prof.data()}; await loadData(); show(); }catch(error){fail(error);}});
-</script><script type="module" src="./school-shell.js"></script>
-</body></html>
+    $("subjectSelect").addEventListener("change", () => {
+      syncCategoryOptions();
+      renderClass();
+    });
+    $("categorySelect").addEventListener("change", () => {
+      $("weightInput").value = String(weight());
+      renderClass();
+    });
+    $("weightInput").addEventListener("input", renderClass);
+
+    onAuthStateChanged(auth, async (user) => {
+      try {
+        if (!user) {
+          location.replace("./index.html");
+          return;
+        }
+        const prof = await getDoc(doc(db, "users", user.uid));
+        if (!prof.exists()) {
+          location.replace("./index.html");
+          return;
+        }
+        me = { id: user.uid, ...prof.data() };
+        await loadData();
+        show();
+      } catch (error) {
+        fail(error);
+      }
+    });
+  </script>
+  <script type="module" src="./school-shell.js"></script>
+</body>
+</html>
