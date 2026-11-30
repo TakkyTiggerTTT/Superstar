@@ -144,3 +144,13 @@ export function ictToday(date = new Date()) {
     day: "2-digit"
   }).format(date);
 }
+
+export function ictNowTime(date = new Date()) {
+  const formatted = new Intl.DateTimeFormat("en-GB", {
+    timeZone: ICT_TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(date);
+  return formatted.startsWith("24:") ? `00:${formatted.slice(3)}` : formatted;
+}
