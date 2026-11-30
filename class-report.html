@@ -237,7 +237,8 @@
       scoreToGrade,
       escapeHtml,
       isSubjectVisibleToStudent,
-      isCategoryVisibleToStudent
+      isCategoryVisibleToStudent,
+      filterNonAttendanceGrades
     } from "./school-utils.js";
 
     const $ = (id) => document.getElementById(id);
@@ -458,8 +459,9 @@
       data.classes = snap(classes).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
       data.students = snap(users).filter((user) => user.role === "student");
       data.subjects = snap(subjects).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-      data.categories = snap(categories);
-      data.grades = snap(grades);
+      const filtered = filterNonAttendanceGrades(snap(categories), snap(grades));
+      data.categories = filtered.categories;
+      data.grades = filtered.grades;
       $("classSelect").innerHTML = data.classes
         .map((item) => `<option value="${esc(item.id)}">${esc(item.name || "Class")}</option>`)
         .join("");

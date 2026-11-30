@@ -118,7 +118,7 @@
     import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
     import { collection, doc, getDoc, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
     import { auth, db } from "./firebase-init.js";
-    import { scoreToGrade, audienceMatchesStudent } from "./school-utils.js";
+    import { scoreToGrade, audienceMatchesStudent, filterNonAttendanceGrades } from "./school-utils.js";
     const $ = (id) => document.getElementById(id);
 
     let profile = null;
@@ -213,8 +213,9 @@
       data.students = snap(snapshots[0]).filter((user) => user.role === "student").sort((a, b) => studentName(a).localeCompare(studentName(b)));
       data.classes = snap(snapshots[1]).sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
       data.subjects = snap(snapshots[2]);
-      data.categories = snap(snapshots[3]);
-      data.grades = snap(snapshots[4]);
+      const filtered = filterNonAttendanceGrades(snap(snapshots[3]), snap(snapshots[4]));
+      data.categories = filtered.categories;
+      data.grades = filtered.grades;
       data.announcements = snap(snapshots[5]);
       data.quizzes = snap(snapshots[6]);
       data.attempts = snap(snapshots[7]);

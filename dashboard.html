@@ -1112,7 +1112,7 @@
       where
     } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
     import { auth, db } from "./firebase-init.js";
-    import { scoreToGrade, audienceMatchesStudent, timestampMillis } from "./school-utils.js";
+    import { scoreToGrade, audienceMatchesStudent, timestampMillis, filterNonAttendanceGrades } from "./school-utils.js";
     const STUDENT_EMAIL_DOMAIN = "donut-students.example.com";
 
     let currentProfile = null;
@@ -1276,12 +1276,17 @@
           getDocs(collection(db, "quizzes"))
         ]);
 
+      const filtered = filterNonAttendanceGrades(
+        snapshotToArray(categoriesSnap),
+        snapshotToArray(gradesSnap)
+      );
+
       return {
         classes: snapshotToArray(classesSnap),
         users: snapshotToArray(usersSnap),
         subjects: snapshotToArray(subjectsSnap),
-        categories: snapshotToArray(categoriesSnap),
-        grades: snapshotToArray(gradesSnap),
+        categories: filtered.categories,
+        grades: filtered.grades,
         announcements: snapshotToArray(announcementsSnap).filter((item) => item.kind !== "notification"),
         saves: snapshotToArray(savesSnap),
         quizzes: snapshotToArray(quizzesSnap)
@@ -1305,11 +1310,16 @@
       [...snapshotToArray(announcementsSnap), ...snapshotToArray(everyoneAnnouncementsSnap)]
         .forEach((announcement) => announcementMap.set(announcement.id, announcement));
 
+      const filtered = filterNonAttendanceGrades(
+        snapshotToArray(categoriesSnap),
+        snapshotToArray(gradesSnap)
+      );
+
       return {
         classes: snapshotToArray(classesSnap),
         subjects: snapshotToArray(subjectsSnap),
-        categories: snapshotToArray(categoriesSnap),
-        grades: snapshotToArray(gradesSnap),
+        categories: filtered.categories,
+        grades: filtered.grades,
         announcements: [...announcementMap.values()].filter(isVisibleAnnouncement),
         saves: snapshotToArray(savesSnap),
         quizzes: snapshotToArray(quizzesSnap)

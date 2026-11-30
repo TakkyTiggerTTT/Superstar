@@ -43,10 +43,9 @@ export async function loadNotificationItems(db, profile) {
   let items = [];
 
   if (isStaff(profile.role)) {
-    const [attemptsSnap, announcementsSnap, attendanceSnap] = await Promise.all([
+    const [attemptsSnap, announcementsSnap] = await Promise.all([
       getDocs(collection(db, "quizAttempts")),
-      getDocs(collection(db, "announcements")),
-      getDocs(collection(db, "attendance"))
+      getDocs(collection(db, "announcements"))
     ]);
 
     snapshotToArray(attemptsSnap).forEach((attempt) => {
@@ -100,24 +99,6 @@ export async function loadNotificationItems(db, profile) {
         });
       }
     });
-
-    snapshotToArray(attendanceSnap)
-      .filter((record) => !record.classId || !record.subjectId || !record.categoryId)
-      .forEach((record) => {
-        const missing = [
-          !record.classId ? "grade" : "",
-          !record.subjectId ? "subject" : "",
-          !record.categoryId ? "subcategory" : ""
-        ].filter(Boolean);
-        items.push({
-          id: `attendance-action:${record.id}`,
-          type: "Action",
-          title: "Old attendance needs action",
-          meta: `${record.studentName || "Student"} on ${record.date || "an old date"} is missing ${missing.join(", ")}. Open Attendance and assign the required curriculum.`,
-          time: record.updatedAt,
-          href: "./attendance.html"
-        });
-      });
 
   } else {
     const [quizzesSnap, attemptsSnap, announcementsSnap, eventsSnap] = await Promise.all([

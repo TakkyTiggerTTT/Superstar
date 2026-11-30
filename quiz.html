@@ -488,6 +488,7 @@
       deleteDoc, query, where, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
     import { auth, db } from "./firebase-init.js";
+    import { isAttendanceCategory } from "./school-utils.js";
 
     const els = {
       loadingView: document.getElementById("loadingView"),
@@ -1007,7 +1008,9 @@
       data.users = snapshotToArray(usersSnap);
       data.classes = snapshotToArray(classesSnap).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
       data.subjects = snapshotToArray(subjectsSnap).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-      data.categories = snapshotToArray(categoriesSnap).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+      data.categories = snapshotToArray(categoriesSnap)
+        .filter((item) => !isAttendanceCategory(item))
+        .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
       data.quizzes = snapshotToArray(quizzesSnap).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
       data.attempts = snapshotToArray(attemptsSnap).sort((a, b) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0));
       renderAdmin();
@@ -1021,7 +1024,7 @@
         getDocs(query(collection(db, "quizAttempts"), where("studentId", "==", profile.id)))
       ]);
       data.subjects = snapshotToArray(subjectsSnap);
-      data.categories = snapshotToArray(categoriesSnap);
+      data.categories = snapshotToArray(categoriesSnap).filter((item) => !isAttendanceCategory(item));
       data.quizzes = snapshotToArray(quizzesSnap).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
       data.attempts = snapshotToArray(attemptsSnap).sort((a, b) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0));
       renderStudent();

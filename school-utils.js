@@ -95,6 +95,23 @@ export function isAttendanceCategory(category) {
   );
 }
 
+export function isAttendanceRecord(record, attendanceCategoryIds = null) {
+  return (
+    record?.source === "attendance" ||
+    Boolean(attendanceCategoryIds && record?.categoryId && attendanceCategoryIds.has(record.categoryId))
+  );
+}
+
+export function filterNonAttendanceGrades(categories = [], grades = []) {
+  const attendanceCategoryIds = new Set(
+    categories.filter(isAttendanceCategory).map((category) => category.id)
+  );
+  return {
+    categories: categories.filter((category) => !isAttendanceCategory(category)),
+    grades: grades.filter((grade) => !isAttendanceRecord(grade, attendanceCategoryIds))
+  };
+}
+
 export function calculateAttendancePoints(avg, category, weightPercent) {
   const safeAvg = Number.isFinite(Number(avg)) ? Number(avg) : 0;
   if (isAttendanceCategory(category)) {
