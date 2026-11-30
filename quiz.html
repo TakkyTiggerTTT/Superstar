@@ -395,6 +395,25 @@
         <button class="tab" type="button" data-tab="analyticsTab">Analytics</button>
       </div>
 
+      <section class="panel hidden" id="quizPreviewPanel" style="margin-bottom:18px;border-color:rgba(145,170,255,.45);">
+        <div class="item-head">
+          <div>
+            <h2 id="previewQuizTitle">Quiz preview</h2>
+            <p class="note" id="previewQuizMeta"></p>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <label class="check-item" style="padding:7px 10px;margin:0;">
+              <input type="checkbox" id="previewShowNotesToggle">
+              <span>Show teacher notes</span>
+            </label>
+            <button class="button secondary" id="closeQuizPreviewButton" type="button">Close preview</button>
+          </div>
+        </div>
+        <div class="draft-status" style="margin-bottom:12px;">👁 Student preview mode — answers and drawings here are not submitted.</div>
+        <p class="note hidden" id="previewQuizInstructions" style="margin-bottom:12px;"></p>
+        <div id="previewQuizQuestions"></div>
+      </section>
+
       <section class="tabpage active" id="createTab">
         <div class="grid">
           <section class="panel">
@@ -483,6 +502,7 @@
               <button class="button secondary full" id="savePrivateQuizButton" type="button">🔒 Save as private</button>
               <button class="button accent full" id="publishQuizButton" type="button">Publish quiz</button>
             </div>
+            <button class="button secondary full" id="previewDraftQuizButton" type="button" style="margin-top:10px;">👁 Preview quiz</button>
           </section>
         </div>
       </section>
@@ -685,6 +705,7 @@
     let activeQuiz = null;
     let activeGradeAttempt = null;
     let editingQuizId = null;
+    let previewQuizData = null;
     let quizTimerInterval = null;
     let quizDeadline = 0;
     let draftSaveTimeout = null;
@@ -1252,6 +1273,7 @@
                 <div class="meta">Recipients: ${escapeHtml((quiz.recipientNames || []).join(", ") || "Selected students")}</div>
               </div>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <button class="button secondary" data-preview-quiz="${escapeHtml(quiz.id)}" type="button">👁 Preview</button>
                 ${quiz.isPrivate === true
                   ? `<button class="button secondary" data-edit-quiz="${escapeHtml(quiz.id)}" type="button">✏️ Edit</button>
                      <button class="button accent" data-toggle-quiz-visibility="${escapeHtml(quiz.id)}" type="button">Release to students</button>`
@@ -1628,6 +1650,139 @@
       updateEditQuizUi();
       els.createMessage.className = "message";
       els.createMessage.textContent = "";
+    }
+
+    function renderQuizPreview() {
+      const quiz = previewQuizData;
+      if (!quiz) return;
+      const panel = document.getElementById("quizPreviewPanel");
+      const titleEl = document.getElementById("previewQuizTitle");
+      const metaEl = document.getElementById("previewQuizMeta");
+      const instEl = document.getElementById("previewQuizInstructions");
+      const qContainer = document.getElementById("previewQuizQuestions");
+      const showNotes = document.getElementById("previewShowNotesToggle")?.checked === true;
+
+      titleEl.textContent = quiz.title || "Untitled quiz";
+      metaEl.textContent = `${quiz.curriculumClassName ? `${quiz.curriculumClassName} · ` : ""}${quiz.subjectName || "Subject"} → ${quiz.categoryName || "Category"} · ${quiz.totalPoints || pointsTotal(quiz)} points${quiz.timeLimitMinutes ? ` · Timer ${quiz.timeLimitMinutes} minutes` : ""}`;
+      if (quiz.instructions) {
+        instEl.textContent = quiz.instructions;
+        instEl.classList.remove("hidden");
+      } else {
+        instEl.textContent = "";
+        instEl.classList.add("hidden");
+      }
+
+      const ttsAllowed = quizAllowsTts(quiz);
+      qContainer.innerHTML = (quiz.questions || []).map((question, index) => {
+        const type = normalizeQuestionType(question.type);
+        const answerChoices = choicesForQuestion(question);
+        const speechText = speechTextForQuestion(question, index);
+        const noteText = String(question.answerNote || "").trim();
+        const answerInput = type === "choice" || type === "truefalse"
+          ? `
+            <div class="field">
+              <label>${type === "truefalse" ? "Select True or False" : "Select one answer"}</label>
+              <div class="choice-preview">
+                ${answerChoices.map((option) => `
+                  <label>
+                    <input type="radio" name="preview-answer-${escapeHtml(question.id)}" value="${escapeHtml(option)}">
+                    <span>${escapeHtml(option)}</span>
+                  </label>
+                `).join("")}
+              </div>
+            </div>
+          `
+          : question.allowDraw ? `
+            <div class="field">
+              <label>Your answer (write and/or draw)</label>
+              <textarea placeholder="Type your answer (optional if you draw below)…"></textarea>
+            </div>
+            <div class="quiz-draw-box" data-draw-box="preview-${escapeHtml(question.id)}">
+              <div class="quiz-draw-toolbar">
+                <button class="button secondary mini-btn active" type="button" data-draw-tool="pen">✏️ Pen</button>
+                <button class="button secondary mini-btn" type="button" data-draw-tool="eraser">🧽 Eraser</button>
+                <button class="quiz-draw-swatch active" type="button" data-draw-color="#ffffff" style="background:#ffffff;" title="White"></button>
+                <button class="quiz-draw-swatch" type="button" data-draw-color="#ffb74d" style="background:#ffb74d;" title="Gold"></button>
+                <button class="quiz-draw-swatch" type="button" data-draw-color="#7fb0ff" style="background:#7fb0ff;" title="Blue"></button>
+                <button class="quiz-draw-swatch" type="button" data-draw-color="#6de6a8" style="background:#6de6a8;" title="Mint"></button>
+                <button class="quiz-draw-swatch" type="button" data-draw-color="#ff7b89" style="background:#ff7b89;" title="Rose"></button>
+                <select data-draw-size style="width:auto;padding:4px 8px;border-radius:8px;">
+                  <option value="2">Thin</option>
+                  <option value="4" selected>Medium</option>
+                  <option value="8">Thick</option>
+                </select>
+                <button class="button secondary mini-btn" type="button" data-draw-clear>Clear</button>
+              </div>
+              <canvas class="quiz-draw-canvas" data-student-draw="preview-${escapeHtml(question.id)}" width="800" height="420"></canvas>
+            </div>
+          ` : `
+            <div class="field">
+              <label>Your answer</label>
+              <textarea placeholder="Student typed answer…"></textarea>
+            </div>
+          `;
+        return `
+          <div class="question-card">
+            <div class="question-head">
+              <strong>Question ${index + 1}</strong>
+              <div class="question-actions">
+                ${ttsAllowed ? `<button class="button secondary read-question-button" type="button" data-speak-question="${escapeHtml(speechText)}">🔊 Read question</button>` : ""}
+                <span class="pill open">${Number(question.points || 0).toFixed(1)} pts</span>
+              </div>
+            </div>
+            <p style="line-height:1.6;margin-bottom:12px">${escapeHtml(question.text || "(No question text)")}</p>
+            ${question.imageUrl ? `<img class="question-image" src="${escapeHtml(question.imageUrl)}" alt="Question image">` : ""}
+            ${showNotes && noteText ? `
+              <div class="answer-box" style="border-color:rgba(255,183,77,.45);background:rgba(255,183,77,.09);margin-bottom:10px;">
+                <span class="meta" style="color:#ffb74d;font-weight:800;">🔑 Teacher answer note (hidden from students):</span><br>
+                ${escapeHtml(noteText)}
+              </div>
+            ` : ""}
+            ${answerInput}
+          </div>
+        `;
+      }).join("");
+
+      initQuizDrawPads();
+      panel.classList.remove("hidden");
+    }
+
+    function openQuizPreview(quizObj) {
+      previewQuizData = quizObj;
+      renderQuizPreview();
+      document.getElementById("quizPreviewPanel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function previewBuilderQuiz() {
+      collectQuestionsFromDom();
+      const curriculumClass = getClass(els.quizGrade.value);
+      const subject = getSubject(els.quizSubject.value);
+      const category = getCategory(els.quizCategory.value);
+      const safeQuestions = questions.map((q) => {
+        const type = normalizeQuestionType(q.type);
+        return {
+          id: q.id,
+          type,
+          text: q.text,
+          points: Number(q.points || 0),
+          options: type === "choice" ? (q.options || []).filter(Boolean) : choicesForQuestion({ type }),
+          imageUrl: String(q.imageUrl || "").trim(),
+          allowDraw: type === "text" && q.allowDraw === true,
+          answerNote: String(q.answerNote || "").trim()
+        };
+      });
+      const totalPoints = safeQuestions.reduce((sum, q) => sum + Number(q.points || 0), 0);
+      openQuizPreview({
+        title: els.quizTitle.value.trim() || "Untitled quiz",
+        curriculumClassName: curriculumClass?.name || "",
+        subjectName: subject?.name || "Subject",
+        categoryName: category?.name || "Category",
+        instructions: els.quizInstructions.value.trim(),
+        ttsEnabled: els.allowTts ? els.allowTts.checked : true,
+        timeLimitMinutes: Math.max(0, Number(els.timeLimitMinutes?.value || 0)),
+        totalPoints,
+        questions: safeQuestions
+      });
     }
 
     async function publishQuiz({ isPrivate = false } = {}) {
@@ -2390,9 +2545,37 @@
 
     els.publishQuizButton.addEventListener("click", () => publishQuiz({ isPrivate: false }));
     els.savePrivateQuizButton?.addEventListener("click", () => publishQuiz({ isPrivate: true }));
+    document.getElementById("previewDraftQuizButton")?.addEventListener("click", previewBuilderQuiz);
+    document.getElementById("closeQuizPreviewButton")?.addEventListener("click", () => {
+      document.getElementById("quizPreviewPanel")?.classList.add("hidden");
+      previewQuizData = null;
+      stopQuizSpeech();
+    });
+    document.getElementById("previewShowNotesToggle")?.addEventListener("change", () => {
+      if (previewQuizData) renderQuizPreview();
+    });
+    document.getElementById("previewQuizQuestions")?.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-speak-question]");
+      if (btn) speakQuestionText(btn.dataset.speakQuestion, btn);
+    });
     document.getElementById("cancelEditQuizButton")?.addEventListener("click", cancelEditQuiz);
     els.refreshButton.addEventListener("click", loadEverything);
     els.adminQuizList.addEventListener("click", (event) => {
+      const previewId = event.target.dataset.previewQuiz;
+      if (previewId) {
+        const quiz = data.quizzes.find((item) => item.id === previewId);
+        if (quiz) {
+          const savedNotes = data.answerKeys?.[quiz.id]?.notesByQuestionId || {};
+          openQuizPreview({
+            ...quiz,
+            questions: (quiz.questions || []).map((q) => ({
+              ...q,
+              answerNote: savedNotes[q.id] || ""
+            }))
+          });
+        }
+        return;
+      }
       const editId = event.target.dataset.editQuiz;
       if (editId) {
         startEditQuiz(editId);
