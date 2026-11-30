@@ -442,6 +442,26 @@
       width: 100%;
       display: block;
     }
+    .scope-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .note-card-author {
+      color: var(--blue);
+      font-size: .76rem;
+      font-weight: 700;
+    }
+    .readonly-banner {
+      padding: 10px 14px;
+      border: 1px solid rgba(145, 170, 255, .35);
+      border-radius: 11px;
+      background: rgba(145, 170, 255, .12);
+      color: #c6d1ff;
+      font-size: .88rem;
+      font-weight: 700;
+    }
 
     .loading-screen {
       display: grid;
@@ -504,6 +524,13 @@
         <div class="library-head">
           <button class="button accent-button" id="newNoteBtn" type="button">+ New note</button>
         </div>
+        <div class="scope-tabs hidden" id="scopeTabs">
+          <button class="mini-btn active" type="button" data-scope="mine">My Notes</button>
+          <button class="mini-btn" type="button" data-scope="others">Other Users</button>
+        </div>
+        <select class="search-input hidden" id="ownerFilter" aria-label="Filter by user">
+          <option value="">All users</option>
+        </select>
         <input class="search-input" id="noteSearch" type="search" placeholder="Search notes...">
         <div class="filter-pills">
           <button class="mini-btn active" type="button" data-filter="all">All</button>
@@ -592,6 +619,7 @@
         </div>
 
         <div class="preview-section hidden" id="previewSection">
+          <div class="readonly-banner hidden" id="readonlyBanner"></div>
           <div class="preview-title-row">
             <h2 class="preview-title" id="previewTitle"></h2>
             <span class="hidden" id="previewPinBadge" title="Pinned">📌 Pinned</span>
@@ -655,6 +683,9 @@
     let currentUser = null;
     let currentProfile = null;
     let notes = [];
+    let otherNotes = [];
+    let viewScope = "mine";
+    let viewingOtherNote = null;
     let activeNoteId = null;
     let activeFilter = "all";
     let noteColor = "default";
@@ -743,7 +774,23 @@
       }
     }
 
+    const ROLE_RANK = { student: 1, admin: 2, "co-owner": 3, owner: 4 };
+    function roleRank(role) {
+      return ROLE_RANK[String(role || "student").toLowerCase()] || 1;
+    }
+    function canViewOthers() {
+      return roleRank(currentProfile?.role) >= ROLE_RANK["co-owner"];
+    }
+    function formatRoleLabel(role) {
+      const r = String(role || "student").toLowerCase();
+      if (r === "co-owner") return "Co-owner";
+      if (r === "owner") return "Owner";
+      if (r === "admin") return "Admin";
+      return "Student";
+    }
+
     function markDirty() {
+      if (viewingOtherNote) return;
       isDirty = true;
       persistLocalDraft();
       setStatus("Auto-saving...");
@@ -1078,21 +1125,24 @@
 
     function renderNotesList() {
       const q = els.noteSearch.value.trim().toLowerCase();
-      const filtered = notes.filter((note) => {
+      const source = viewScope === "others" ? otherNotes : notes;
+      const selectedOwner = viewScope === "others" ? (document.getElementById("ownerFilter")?.value || "") : "";
+      const filtered = source.filter((note) => {
         const { meta, html } = parseNoteBody(note.bodyHtml);
         const pinned = note.pinned === true || meta.pinned === true;
         const drawing = getNoteDrawing(note);
+        if (viewScope === "others" && selectedOwner && note.ownerId !== selectedOwner) return false;
         if (activeFilter === "pinned" && !pinned) return false;
         if (activeFilter === "drawing" && !drawing) return false;
         if (q) {
-          const text = `${note.title || ""} ${plainTextFromHtml(html)}`.toLowerCase();
+          const text = `${note.title || ""} ${plainTextFromHtml(html)} ${note.ownerName || ""} ${note.ownerRole || ""} ${note.ownerClassName || ""}`.toLowerCase();
           if (!text.includes(q)) return false;
         }
         return true;
       });
 
       if (!filtered.length) {
-        els.notesList.innerHTML = `<div class="empty-box">${notes.length ? "No notes match your filter." : "No notes yet. Click + New note to start."}</div>`;
+        els.notesList.innerHTML = `<div class="empty-box">${source.length ? "No notes match your filter." : (viewScope === "others" ? "No notes from students or lower-ranked users." : "No notes yet. Click + New note to start.")}</div>`;
         return;
       }
 
@@ -1102,8 +1152,15 @@
         const color = note.noteColor || meta.color || "default";
         const drawing = getNoteDrawing(note);
         const snippet = plainTextFromHtml(html);
+        const isActive = viewScope === "others"
+          ? viewingOtherNote?.id === note.id
+          : note.id === activeNoteId;
+        const authorLine = viewScope === "others"
+          ? `<div class="note-card-author">${escapeHtml(note.ownerName || "User")} · ${escapeHtml(formatRoleLabel(note.ownerRole))}${note.ownerClassName ? ` · ${escapeHtml(note.ownerClassName)}` : ""}</div>`
+          : "";
         return `
-          <button class="note-card${note.id === activeNoteId ? " active" : ""}" type="button" data-note-id="${escapeHtml(note.id)}" data-color="${escapeHtml(color)}">
+          <button class="note-card${isActive ? " active" : ""}" type="button" data-note-id="${escapeHtml(note.id)}" data-color="${escapeHtml(color)}">
+            ${authorLine}
             <div class="note-card-top">
               <span class="note-card-title">${escapeHtml(note.title || "Untitled note")}</span>
               ${pinned ? '<span title="Pinned">📌</span>' : ""}
@@ -1116,21 +1173,124 @@
       }).join("");
 
       els.notesList.querySelectorAll("[data-note-id]").forEach((btn) => {
-        btn.addEventListener("click", () => openNote(btn.dataset.noteId));
+        btn.addEventListener("click", () => {
+          if (viewScope === "others") openOtherNote(btn.dataset.noteId);
+          else openNote(btn.dataset.noteId);
+        });
       });
     }
 
+    async function openOtherNote(noteId) {
+      if (isDirty && !viewingOtherNote) await saveNote({ silent: true });
+      const note = otherNotes.find((item) => item.id === noteId);
+      if (!note) return;
+      viewingOtherNote = note;
+      const { meta, html } = parseNoteBody(note.bodyHtml);
+      const drawing = getNoteDrawing(note);
+      els.noteTitle.value = note.title || "Untitled note";
+      els.noteBody.innerHTML = sanitizeRichHtml(html);
+      setNoteColor(note.noteColor || meta.color || "default");
+      setPinned(note.pinned === true || meta.pinned === true);
+      setPaper(note.canvasBg || meta.paper || "dark");
+      loadDrawingData(drawing);
+
+      const banner = document.getElementById("readonlyBanner");
+      if (banner) {
+        banner.textContent = `Viewing ${note.ownerName || "User"} (${formatRoleLabel(note.ownerRole)})${note.ownerClassName ? ` · ${note.ownerClassName}` : ""} · Read-only`;
+        banner.classList.remove("hidden");
+      }
+      document.getElementById("previewNoteBtn")?.classList.add("hidden");
+      els.pinNoteBtn.classList.add("hidden");
+      els.saveNoteBtn.classList.add("hidden");
+      els.deleteNoteBtn.classList.add("hidden");
+      setPreview(true);
+      setStatus(`Read-only · ${formatShortDate(note.updatedAt || note.createdAt)}`);
+      renderNotesList();
+    }
+
+    async function setScope(scope) {
+      if (scope === viewScope) return;
+      if (scope === "others" && isDirty && !viewingOtherNote) {
+        await saveNote({ silent: true });
+      }
+      viewScope = scope;
+      document.querySelectorAll("#scopeTabs [data-scope]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.scope === scope);
+      });
+      document.getElementById("ownerFilter")?.classList.toggle("hidden", scope !== "others");
+      els.newNoteBtn.classList.toggle("hidden", scope === "others");
+
+      if (scope === "others") {
+        if (otherNotes.length) {
+          await openOtherNote(otherNotes[0].id);
+        } else {
+          viewingOtherNote = { id: "__empty__" };
+          els.noteTitle.value = "No notes available";
+          els.noteBody.innerHTML = "";
+          hasInk = false;
+          document.getElementById("readonlyBanner")?.classList.add("hidden");
+          document.getElementById("previewNoteBtn")?.classList.add("hidden");
+          els.pinNoteBtn.classList.add("hidden");
+          els.saveNoteBtn.classList.add("hidden");
+          els.deleteNoteBtn.classList.add("hidden");
+          setPreview(true);
+          renderNotesList();
+        }
+      } else {
+        viewingOtherNote = null;
+        document.getElementById("readonlyBanner")?.classList.add("hidden");
+        document.getElementById("previewNoteBtn")?.classList.remove("hidden");
+        els.pinNoteBtn.classList.remove("hidden");
+        els.saveNoteBtn.classList.remove("hidden");
+        setPreview(false);
+        if (activeNoteId && notes.some((n) => n.id === activeNoteId)) {
+          await openNote(activeNoteId);
+        } else if (notes.length) {
+          await openNote(notes[0].id);
+        } else {
+          await startNewNote();
+        }
+      }
+    }
+
     async function loadNotes() {
-      const q = query(collection(db, "savelists"), where("ownerId", "==", currentUser.uid));
-      const snap = await getDocs(q);
-      notes = snap.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => {
-          const aPinned = a.pinned === true || parseNoteBody(a.bodyHtml).meta.pinned === true;
-          const bPinned = b.pinned === true || parseNoteBody(b.bodyHtml).meta.pinned === true;
-          if (aPinned !== bPinned) return aPinned ? -1 : 1;
-          return timestampMs(b.updatedAt || b.createdAt) - timestampMs(a.updatedAt || a.createdAt);
-        });
+      const sortFn = (a, b) => {
+        const aPinned = a.pinned === true || parseNoteBody(a.bodyHtml).meta.pinned === true;
+        const bPinned = b.pinned === true || parseNoteBody(b.bodyHtml).meta.pinned === true;
+        if (aPinned !== bPinned) return aPinned ? -1 : 1;
+        return timestampMs(b.updatedAt || b.createdAt) - timestampMs(a.updatedAt || a.createdAt);
+      };
+
+      if (canViewOthers()) {
+        const snap = await getDocs(collection(db, "savelists"));
+        const all = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        notes = all.filter((n) => n.ownerId === currentUser.uid).sort(sortFn);
+        otherNotes = all
+          .filter((n) => n.ownerId !== currentUser.uid && roleRank(n.ownerRole) < roleRank(currentProfile.role))
+          .sort(sortFn);
+
+        document.getElementById("scopeTabs")?.classList.remove("hidden");
+        const ownerFilter = document.getElementById("ownerFilter");
+        if (ownerFilter) {
+          const prev = ownerFilter.value;
+          const ownersMap = new Map();
+          otherNotes.forEach((n) => {
+            if (n.ownerId && !ownersMap.has(n.ownerId)) {
+              ownersMap.set(n.ownerId, `${n.ownerName || "User"} (${formatRoleLabel(n.ownerRole)})`);
+            }
+          });
+          ownerFilter.innerHTML = [`<option value="">All users (${otherNotes.length})</option>`]
+            .concat([...ownersMap.entries()].map(([id, label]) => `<option value="${escapeHtml(id)}">${escapeHtml(label)}</option>`))
+            .join("");
+          ownerFilter.value = prev;
+        }
+      } else {
+        const q = query(collection(db, "savelists"), where("ownerId", "==", currentUser.uid));
+        const snap = await getDocs(q);
+        notes = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort(sortFn);
+        otherNotes = [];
+        document.getElementById("scopeTabs")?.classList.add("hidden");
+      }
       renderNotesList();
     }
 
@@ -1151,6 +1311,7 @@
     }
 
     async function saveNote({ silent = false } = {}) {
+      if (viewingOtherNote) return;
       clearTimeout(autoSaveTimer);
       const title = els.noteTitle.value.trim() || "Untitled note";
       const cleanHtml = sanitizeRichHtml(els.noteBody.innerHTML);
@@ -1320,6 +1481,10 @@
     els.drawCanvas.addEventListener("pointercancel", endStroke);
 
     // Controls wiring
+    document.querySelectorAll("#scopeTabs [data-scope]").forEach((btn) => {
+      btn.addEventListener("click", () => setScope(btn.dataset.scope));
+    });
+    document.getElementById("ownerFilter")?.addEventListener("change", renderNotesList);
     document.getElementById("previewNoteBtn")?.addEventListener("click", () => setPreview(!isPreview));
     els.newNoteBtn.addEventListener("click", startNewNote);
     els.saveNoteBtn.addEventListener("click", saveNote);
