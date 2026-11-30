@@ -36,6 +36,40 @@
     button { cursor: pointer; }
     button:disabled { cursor: not-allowed; opacity: .6; }
     .hidden { display: none !important; }
+    .quiz-draw-box {
+      display: grid;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .quiz-draw-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .quiz-draw-swatch {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,.25);
+      padding: 0;
+      cursor: pointer;
+    }
+    .quiz-draw-swatch.active {
+      border-color: #fff;
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+    .quiz-draw-canvas {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 800 / 420;
+      background: #0b1020;
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 10px;
+      touch-action: none;
+      cursor: crosshair;
+      display: block;
+    }
 
     main {
       width: min(1360px, 100%);
@@ -840,7 +874,12 @@
               <label><input type="radio" disabled> <span>False</span></label>
             </div>
           </div>
-        ` : "";
+        ` : `
+          <label class="check-item" style="margin-top:8px;width:fit-content;">
+            <input type="checkbox" data-question-allow-draw="${escapeHtml(question.id)}" ${question.allowDraw ? "checked" : ""}>
+            <span>🎨 Allow Draw (students can draw their answer)</span>
+          </label>
+        `;
 
         return `
           <div class="question-card" data-question-id="${escapeHtml(question.id)}">
@@ -892,10 +931,11 @@
         const type = normalizeQuestionType(document.querySelector(`[data-question-type="${CSS.escape(question.id)}"]`)?.value);
         const imageUrl = document.querySelector(`[data-question-image="${CSS.escape(question.id)}"]`)?.value.trim() || "";
         const answerNote = document.querySelector(`[data-question-answer-note="${CSS.escape(question.id)}"]`)?.value.trim() || "";
+        const allowDraw = type === "text" && Boolean(document.querySelector(`[data-question-allow-draw="${CSS.escape(question.id)}"]`)?.checked);
         const options = type === "choice"
           ? [...document.querySelectorAll(`[data-question-option="${CSS.escape(question.id)}"]`)].map((input) => input.value.trim())
           : [];
-        return { ...question, text, points, type, options, imageUrl, answerNote };
+        return { ...question, text, points, type, options, imageUrl, answerNote, allowDraw };
       });
     }
 
@@ -924,7 +964,8 @@
         type: normalizeQuestionType(question.type),
         options: Array.isArray(question.options) ? question.options.map((option) => String(option)) : [],
         imageUrl: String(question.imageUrl || ""),
-        answerNote: String(question.answerNote || "")
+        answerNote: String(question.answerNote || ""),
+        allowDraw: Boolean(question.allowDraw)
       }));
     }
 
@@ -932,7 +973,7 @@
       if (!isAdminRole(profile?.role) || !auth.currentUser?.uid || !els.questionBuilder.children.length) return;
       collectQuestionsFromDom();
       const meaningful = questions.length > 1 || questions.some((question) =>
-        question.text || question.imageUrl || question.answerNote || question.type !== "text" || Number(question.points) !== 1 || (question.options || []).some(Boolean)
+        question.text || question.imageUrl || question.answerNote || question.allowDraw || question.type !== "text" || Number(question.points) !== 1 || (question.options || []).some(Boolean)
       );
       if (!meaningful) {
         localStorage.removeItem(quizBuilderDraftKey());
@@ -1246,7 +1287,8 @@
         const answers = (attempt.answers || []).map((answer, index) => `
           <div class="answer-box">
             <strong>Q${index + 1}:</strong> ${escapeHtml(answer.questionText || "Question")}<br>
-            <span class="meta">Student answer:</span> ${escapeHtml(answer.answer || "No answer")}
+            <span class="meta">Student answer:</span> ${escapeHtml(answer.answer || (answer.drawingData ? "(Drawing)" : "No answer"))}
+            ${answer.drawingData ? `<br><img class="question-image" src="${escapeHtml(answer.drawingData)}" alt="Student drawing" style="background:#0b1020;margin-top:6px;">` : ""}
           </div>
         `).join("");
         const status = attempt.status || "submitted";
@@ -1550,7 +1592,8 @@
             text: question.text,
             points: Number(question.points),
             options: type === "choice" ? question.options.filter(Boolean) : choicesForQuestion({ type }),
-            imageUrl: String(question.imageUrl || "").trim()
+            imageUrl: String(question.imageUrl || "").trim(),
+            allowDraw: type === "text" && question.allowDraw === true
           };
         });
         const totalPoints = safeQuestions.reduce((sum, question) => sum + question.points, 0);
@@ -1685,7 +1728,30 @@
               </div>
             </div>
           `
-          : `
+          : question.allowDraw ? `
+            <div class="field">
+              <label>Your answer (write and/or draw)</label>
+              <textarea data-student-answer="${escapeHtml(question.id)}" placeholder="Type your answer (optional if you draw below)…"></textarea>
+            </div>
+            <div class="quiz-draw-box" data-draw-box="${escapeHtml(question.id)}">
+              <div class="quiz-draw-toolbar">
+                <button class="button secondary mini-btn active" type="button" data-draw-tool="pen">✏️ Pen</button>
+                <button class="button secondary mini-btn" type="button" data-draw-tool="eraser">🧽 Eraser</button>
+                <button class="quiz-draw-swatch active" type="button" data-draw-color="#ffffff" style="background:#ffffff;" title="White"></button>
+                <button class="quiz-draw-swatch" type="button" data-draw-color="#ffb74d" style="background:#ffb74d;" title="Gold"></button>
+                <button class="quiz-draw-swatch" type="button" data-draw-color="#7fb0ff" style="background:#7fb0ff;" title="Blue"></button>
+                <button class="quiz-draw-swatch" type="button" data-draw-color="#6de6a8" style="background:#6de6a8;" title="Mint"></button>
+                <button class="quiz-draw-swatch" type="button" data-draw-color="#ff7b89" style="background:#ff7b89;" title="Rose"></button>
+                <select data-draw-size style="width:auto;padding:4px 8px;border-radius:8px;">
+                  <option value="2">Thin</option>
+                  <option value="4" selected>Medium</option>
+                  <option value="8">Thick</option>
+                </select>
+                <button class="button secondary mini-btn" type="button" data-draw-clear>Clear</button>
+              </div>
+              <canvas class="quiz-draw-canvas" data-student-draw="${escapeHtml(question.id)}" width="800" height="420"></canvas>
+            </div>
+          ` : `
             <div class="field">
               <label>Your answer</label>
               <textarea data-student-answer="${escapeHtml(question.id)}" required></textarea>
@@ -1707,12 +1773,112 @@
         `;
       }).join("");
       els.takeMessage.textContent = "";
+      initQuizDrawPads();
       els.takeQuizPanel.classList.remove("hidden");
       els.availablePanel.classList.add("hidden");
       restoreQuizDraft(draft);
       startQuizTimer(quiz.timeLimitMinutes || 0, draft?.deadline || 0);
       saveActiveQuizDraft();
       els.takeQuizPanel.scrollIntoView({ behavior: options.autoResume ? "auto" : "smooth", block: "start" });
+    }
+
+    function exportQuizCanvas(canvas) {
+      if (!canvas || canvas.dataset.hasInk !== "1") return "";
+      const webp = canvas.toDataURL("image/webp", 0.72);
+      return webp.startsWith("data:image/webp") ? webp : canvas.toDataURL("image/png");
+    }
+
+    function initQuizDrawPads() {
+      document.querySelectorAll("[data-draw-box]").forEach((box) => {
+        const canvas = box.querySelector("[data-student-draw]");
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        let tool = "pen";
+        let color = "#ffffff";
+        let size = 4;
+        let drawing = false;
+        let last = null;
+        let mid = null;
+
+        const point = (ev) => {
+          const r = canvas.getBoundingClientRect();
+          return {
+            x: ((ev.clientX - r.left) / r.width) * canvas.width,
+            y: ((ev.clientY - r.top) / r.height) * canvas.height
+          };
+        };
+
+        const style = () => {
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          if (tool === "eraser") {
+            ctx.globalCompositeOperation = "destination-out";
+            ctx.lineWidth = size * 2.5;
+          } else {
+            ctx.globalCompositeOperation = "source-over";
+            ctx.strokeStyle = color;
+            ctx.lineWidth = size;
+          }
+        };
+
+        canvas.addEventListener("pointerdown", (ev) => {
+          ev.preventDefault();
+          canvas.setPointerCapture(ev.pointerId);
+          drawing = true;
+          last = point(ev);
+          mid = last;
+          style();
+          ctx.beginPath();
+          ctx.arc(last.x, last.y, ctx.lineWidth / 2, 0, Math.PI * 2);
+          ctx.fillStyle = tool === "eraser" ? "#000" : color;
+          ctx.fill();
+          canvas.dataset.hasInk = "1";
+        });
+
+        canvas.addEventListener("pointermove", (ev) => {
+          if (!drawing) return;
+          const pt = point(ev);
+          const nextMid = { x: (last.x + pt.x) / 2, y: (last.y + pt.y) / 2 };
+          style();
+          ctx.beginPath();
+          ctx.moveTo(mid.x, mid.y);
+          ctx.quadraticCurveTo(last.x, last.y, nextMid.x, nextMid.y);
+          ctx.stroke();
+          last = pt;
+          mid = nextMid;
+        });
+
+        const end = () => {
+          if (!drawing) return;
+          drawing = false;
+          ctx.globalCompositeOperation = "source-over";
+        };
+        canvas.addEventListener("pointerup", end);
+        canvas.addEventListener("pointercancel", end);
+
+        box.querySelectorAll("[data-draw-tool]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            tool = btn.dataset.drawTool;
+            box.querySelectorAll("[data-draw-tool]").forEach((b) => b.classList.toggle("active", b === btn));
+          });
+        });
+
+        box.querySelectorAll("[data-draw-color]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            color = btn.dataset.drawColor;
+            box.querySelectorAll("[data-draw-color]").forEach((b) => b.classList.toggle("active", b === btn));
+          });
+        });
+
+        box.querySelector("[data-draw-size]")?.addEventListener("change", (ev) => {
+          size = Number(ev.target.value) || 4;
+        });
+
+        box.querySelector("[data-draw-clear]")?.addEventListener("click", () => {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          delete canvas.dataset.hasInk;
+        });
+      });
     }
 
     async function submitQuiz(event, autoSubmit = false) {
@@ -1746,6 +1912,9 @@
             ? document.querySelector(`[data-student-answer-choice="${CSS.escape(questionId)}"]:checked`)
             : document.querySelector(`[data-student-answer="${CSS.escape(questionId)}"]`);
 
+          const drawCanvas = document.querySelector(`[data-student-draw="${CSS.escape(questionId)}"]`);
+          const drawingData = exportQuizCanvas(drawCanvas);
+
           return {
             questionId,
             questionText: String(question.text || "Question"),
@@ -1753,11 +1922,12 @@
             choices: choicesForQuestion(question).map((option) => String(option)),
             imageUrl: String(question.imageUrl || ""),
             points: Number(question.points || 0),
-            answer: String(input?.value || "").trim()
+            answer: String(input?.value || "").trim(),
+            drawingData
           };
         });
 
-        if (!autoSubmit && (answers.length === 0 || answers.some((answer) => !answer.answer))) {
+        if (!autoSubmit && (answers.length === 0 || answers.some((answer) => !answer.answer && !answer.drawingData))) {
           els.takeMessage.className = "message err";
           els.takeMessage.textContent = "Answer every question before submitting.";
           return;
@@ -1840,7 +2010,8 @@
             ` : ""}
             <div class="answer-box">
               <span class="meta">Student answer:</span><br>
-              ${escapeHtml(answer.answer || "No answer")}
+              ${escapeHtml(answer.answer || (answer.drawingData ? "(Drawing)" : "No answer"))}
+              ${answer.drawingData ? `<br><img class="question-image" src="${escapeHtml(answer.drawingData)}" alt="Student drawing" style="background:#0b1020;margin-top:8px;">` : ""}
             </div>
             <div class="grade-control-grid">
               <label class="check-item">
