@@ -462,6 +462,47 @@
       font-size: .88rem;
       font-weight: 700;
     }
+    .history-panel {
+      display: grid;
+      gap: 10px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(255,255,255,.04);
+    }
+    .history-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .history-list {
+      display: grid;
+      gap: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+    .history-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 10px;
+      background: rgba(255,255,255,.03);
+    }
+    .history-meta {
+      font-size: .8rem;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+    .history-preview {
+      font-size: .86rem;
+      color: var(--text);
+      line-height: 1.35;
+      word-break: break-word;
+    }
 
     .loading-screen {
       display: grid;
@@ -551,6 +592,7 @@
             <button class="color-dot" type="button" data-color="rose" style="background:#ff7b89;" title="Rose"></button>
           </div>
           <div class="editor-actions">
+            <button class="button secondary-button hidden" id="historyNoteBtn" type="button">🕘 History</button>
             <button class="button secondary-button" id="previewNoteBtn" type="button">👁 Preview</button>
             <button class="button secondary-button" id="pinNoteBtn" type="button">📌 Pin</button>
             <button class="button accent-button" id="saveNoteBtn" type="button">Save</button>
@@ -565,6 +607,14 @@
             <button class="mini-btn" id="modeDraw" type="button">Draw only</button>
           </div>
           <span class="save-status" id="saveStatus">Ready</span>
+        </div>
+
+        <div class="history-panel hidden" id="historyPanel">
+          <div class="history-head">
+            <strong>Edit history</strong>
+            <button class="mini-btn" id="closeHistoryBtn" type="button">Close</button>
+          </div>
+          <div class="history-list" id="historyList"></div>
         </div>
 
         <div class="write-section" id="writeSection">
@@ -694,6 +744,7 @@
     let isDirty = false;
     let isPreview = false;
     let currentMode = "both";
+    let currentHistory = [];
 
     // Drawing state
     let tool = "pen";
@@ -853,30 +904,100 @@
     }
 
     function encodeMeta(meta, cleanHtml) {
-      const tag = `<!--note-meta:${JSON.stringify({
+      let hist = Array.isArray(meta.history) ? [...meta.history] : [];
+      const build = (h) => `<!--note-meta:${JSON.stringify({
         color: meta.color || "default",
         pinned: Boolean(meta.pinned),
-        paper: meta.paper || "dark"
-      })}-->`;
-      return `${tag}${cleanHtml || ""}`;
+        paper: meta.paper || "dark",
+        history: h
+      })}-->${cleanHtml || ""}`;
+      let out = build(hist);
+      while (out.length > 18500 && hist.length > 1) {
+        hist.shift();
+        out = build(hist);
+      }
+      if (out.length > 18500 && hist.length === 1) {
+        out = build([]);
+      }
+      return out;
     }
 
     function parseNoteBody(rawHtml) {
       const str = String(rawHtml || "");
       const match = str.match(/^<!--note-meta:(\{.*?\})-->/);
       if (!match) {
-        return { meta: { color: "default", pinned: false, paper: "dark" }, html: str };
+        return { meta: { color: "default", pinned: false, paper: "dark", history: [] }, html: str };
       }
-      let meta = { color: "default", pinned: false, paper: "dark" };
+      let meta = { color: "default", pinned: false, paper: "dark", history: [] };
       try {
         const parsed = JSON.parse(match[1]);
         meta = {
           color: parsed.color || "default",
           pinned: Boolean(parsed.pinned),
-          paper: parsed.paper || "dark"
+          paper: parsed.paper || "dark",
+          history: Array.isArray(parsed.history) ? parsed.history : []
         };
       } catch {}
       return { meta, html: str.slice(match[0].length) };
+    }
+
+    function recordHistorySnapshot(title, cleanHtml, hasDrawing, { silent = false } = {}) {
+      const snapHtml = String(cleanHtml || "").slice(0, 2500);
+      const last = currentHistory[currentHistory.length - 1];
+      if (last && last.title === title && last.html === snapHtml && Boolean(last.hasDrawing) === Boolean(hasDrawing)) {
+        return;
+      }
+      const now = Date.now();
+      if (silent && last && now - Number(last.t || 0) < 30000) {
+        currentHistory[currentHistory.length - 1] = { t: now, title, html: snapHtml, hasDrawing: Boolean(hasDrawing) };
+        return;
+      }
+      currentHistory.push({ t: now, title, html: snapHtml, hasDrawing: Boolean(hasDrawing) });
+      if (currentHistory.length > 12) {
+        currentHistory = currentHistory.slice(-12);
+      }
+    }
+
+    function renderHistoryPanel() {
+      const list = document.getElementById("historyList");
+      if (!list) return;
+      if (!currentHistory.length) {
+        list.innerHTML = `<div class="empty-box">No edit history recorded for this note yet.</div>`;
+        return;
+      }
+      const reversed = [...currentHistory].reverse();
+      list.innerHTML = reversed.map((item, idx) => {
+        const origIndex = currentHistory.length - 1 - idx;
+        const when = new Date(item.t || Date.now()).toLocaleString("en-GB", {
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+        const text = plainTextFromHtml(item.html || "").slice(0, 140);
+        return `
+          <div class="history-item">
+            <div>
+              <div class="history-meta">${escapeHtml(when)}${item.hasDrawing ? " · 🎨 Drawing" : ""}</div>
+              <div class="history-preview"><strong>${escapeHtml(item.title || "Untitled note")}</strong>${text ? ` — ${escapeHtml(text)}` : ""}</div>
+            </div>
+            ${!viewingOtherNote ? `<button class="mini-btn" type="button" data-restore-history="${origIndex}">Restore</button>` : ""}
+          </div>
+        `;
+      }).join("");
+
+      list.querySelectorAll("[data-restore-history]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const entry = currentHistory[Number(btn.dataset.restoreHistory)];
+          if (!entry) return;
+          els.noteTitle.value = entry.title || "";
+          els.noteBody.innerHTML = sanitizeRichHtml(entry.html || "");
+          setPreview(false);
+          document.getElementById("historyPanel")?.classList.add("hidden");
+          markDirty();
+          setStatus("Restored version");
+        });
+      });
     }
 
     function getNoteDrawing(note) {
@@ -1082,6 +1203,9 @@
       activeNoteId = null;
       rememberLastNote(null);
       currentImages = [];
+      currentHistory = [];
+      document.getElementById("historyNoteBtn")?.classList.add("hidden");
+      document.getElementById("historyPanel")?.classList.add("hidden");
       els.noteTitle.value = "";
       els.noteBody.innerHTML = "";
       setNoteColor("default");
@@ -1098,18 +1222,24 @@
       els.noteTitle.focus();
     }
 
-    async function openNote(noteId) {
-      if (noteId === activeNoteId && !isDirty) return;
-      if (isDirty) await saveNote({ silent: true });
+    async function openNote(noteId, { force = false } = {}) {
+      if (!force && noteId === activeNoteId && !isDirty) return;
+      if (isDirty && !viewingOtherNote) await saveNote({ silent: true });
       clearTimeout(autoSaveTimer);
       clearLocalDraft();
       const note = notes.find((item) => item.id === noteId);
       if (!note) return;
       const { meta, html } = parseNoteBody(note.bodyHtml);
       const drawing = getNoteDrawing(note);
+      currentHistory = Array.isArray(meta.history) ? meta.history : [];
+      document.getElementById("historyNoteBtn")?.classList.toggle("hidden", !currentHistory.length);
+      document.getElementById("historyPanel")?.classList.add("hidden");
       activeNoteId = note.id;
       rememberLastNote(activeNoteId);
       currentImages = Array.isArray(note.images) ? note.images : [];
+      currentHistory = Array.isArray(meta.history) ? meta.history : [];
+      document.getElementById("historyNoteBtn")?.classList.remove("hidden");
+      document.getElementById("historyPanel")?.classList.add("hidden");
       els.noteTitle.value = note.title || "";
       els.noteBody.innerHTML = sanitizeRichHtml(html);
       setNoteColor(note.noteColor || meta.color || "default");
@@ -1187,6 +1317,9 @@
       viewingOtherNote = note;
       const { meta, html } = parseNoteBody(note.bodyHtml);
       const drawing = getNoteDrawing(note);
+      currentHistory = Array.isArray(meta.history) ? meta.history : [];
+      document.getElementById("historyNoteBtn")?.classList.toggle("hidden", !currentHistory.length);
+      document.getElementById("historyPanel")?.classList.add("hidden");
       els.noteTitle.value = note.title || "Untitled note";
       els.noteBody.innerHTML = sanitizeRichHtml(html);
       setNoteColor(note.noteColor || meta.color || "default");
@@ -1220,15 +1353,18 @@
       document.getElementById("ownerFilter")?.classList.toggle("hidden", scope !== "others");
       els.newNoteBtn.classList.toggle("hidden", scope === "others");
 
+      document.getElementById("historyPanel")?.classList.add("hidden");
       if (scope === "others") {
         if (otherNotes.length) {
           await openOtherNote(otherNotes[0].id);
         } else {
           viewingOtherNote = { id: "__empty__" };
+          currentHistory = [];
           els.noteTitle.value = "No notes available";
           els.noteBody.innerHTML = "";
           hasInk = false;
           document.getElementById("readonlyBanner")?.classList.add("hidden");
+          document.getElementById("historyNoteBtn")?.classList.add("hidden");
           document.getElementById("previewNoteBtn")?.classList.add("hidden");
           els.pinNoteBtn.classList.add("hidden");
           els.saveNoteBtn.classList.add("hidden");
@@ -1244,9 +1380,9 @@
         els.saveNoteBtn.classList.remove("hidden");
         setPreview(false);
         if (activeNoteId && notes.some((n) => n.id === activeNoteId)) {
-          await openNote(activeNoteId);
+          await openNote(activeNoteId, { force: true });
         } else if (notes.length) {
-          await openNote(notes[0].id);
+          await openNote(notes[0].id, { force: true });
         } else {
           await startNewNote();
         }
@@ -1328,10 +1464,13 @@
         return;
       }
 
+      recordHistorySnapshot(title, cleanHtml, Boolean(drawingData), { silent });
+
       const bodyHtml = encodeMeta({
         color: noteColor,
         pinned: isPinned,
-        paper: els.paperSelect.value || "dark"
+        paper: els.paperSelect.value || "dark",
+        history: currentHistory
       }, cleanHtml);
 
       if (bodyHtml.length > 20000) {
@@ -1371,6 +1510,7 @@
           });
           activeNoteId = ref.id;
           els.deleteNoteBtn.classList.remove("hidden");
+          document.getElementById("historyNoteBtn")?.classList.remove("hidden");
         }
 
         isDirty = false;
@@ -1485,6 +1625,16 @@
       btn.addEventListener("click", () => setScope(btn.dataset.scope));
     });
     document.getElementById("ownerFilter")?.addEventListener("change", renderNotesList);
+    document.getElementById("historyNoteBtn")?.addEventListener("click", () => {
+      const panel = document.getElementById("historyPanel");
+      if (!panel) return;
+      const opening = panel.classList.contains("hidden");
+      panel.classList.toggle("hidden", !opening);
+      if (opening) renderHistoryPanel();
+    });
+    document.getElementById("closeHistoryBtn")?.addEventListener("click", () => {
+      document.getElementById("historyPanel")?.classList.add("hidden");
+    });
     document.getElementById("previewNoteBtn")?.addEventListener("click", () => setPreview(!isPreview));
     els.newNoteBtn.addEventListener("click", startNewNote);
     els.saveNoteBtn.addEventListener("click", saveNote);
