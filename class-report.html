@@ -143,12 +143,75 @@
       border-radius: 16px;
       background: rgba(255, 255, 255, 0.045);
     }
-    table { width: 100%; border-collapse: collapse; min-width: 760px; }
+    table { width: 100%; border-collapse: collapse; min-width: 0; }
     th, td {
       padding: 12px 13px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.10);
       text-align: left;
-      vertical-align: top;
+      vertical-align: middle;
+    }
+    .num-cell { white-space: nowrap; }
+    .student-link {
+      color: var(--text);
+      font-weight: 850;
+      text-decoration: none;
+    }
+    .student-link:hover { color: var(--accent); text-decoration: underline; }
+    .report-switcher {
+      display: inline-flex;
+      gap: 6px;
+      padding: 5px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      margin-bottom: 14px;
+    }
+    .report-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 850;
+      text-decoration: none;
+      color: var(--muted);
+    }
+    .report-tab.active {
+      color: var(--accentText);
+      background: var(--accent);
+    }
+    input[type="search"] {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.075);
+      outline: 0;
+    }
+    .mini-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.06);
+      font-size: 0.84rem;
+      font-weight: 800;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .mini-link:hover { border-color: var(--accent); color: var(--accent); }
+    @media print {
+      .donut-shell-sidebar, .donut-shell-menu-button, .donut-shell-collapse-button,
+      .top > div:last-child, .report-switcher, aside.panel, .mini-link { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+      main { padding: 16px !important; width: 100% !important; }
+      .grid { display: block !important; }
+      .panel, .stat, .table-wrap { background: #fff !important; color: #000 !important; border-color: #ccc !important; box-shadow: none !important; }
+      th { background: #eee !important; color: #000 !important; }
+      td, th { border-color: #ddd !important; }
     }
     th { color: #eaf0ff; background: rgba(255, 255, 255, 0.055); font-size: 0.86rem; }
     tr:last-child td { border-bottom: 0; }
@@ -192,6 +255,10 @@
     <div class="top">
       <div>
         <div class="eyebrow">📋 Admin class reports</div>
+        <div class="report-switcher" role="navigation" aria-label="Report type">
+          <a class="report-tab" id="switchStudentReport" href="./student-report.html">📈 Student Reports</a>
+          <a class="report-tab active" href="./class-report.html" aria-current="page">📋 Class Reports</a>
+        </div>
         <h1>Class Reports</h1>
         <p class="lead">See class average GPA (Thai 4.00 scale: A = 80%+, B+ = 75%+, B = 70%+, C+ = 65%+, C = 60%+, D+ = 55%+, D = 50%+), completed work, missing work, subject averages, and student scores.</p>
       </div>
@@ -204,10 +271,14 @@
     <div class="grid">
       <aside class="panel">
         <h2>Select class</h2>
-        <p class="muted">Choose a class to inspect.</p>
+        <p class="muted">Choose a class or search for a student.</p>
         <div class="field">
           <label for="classSelect">Class / grade</label>
           <select id="classSelect"></select>
+        </div>
+        <div class="field">
+          <label for="studentSearch">Find student</label>
+          <input id="studentSearch" type="search" placeholder="Search by name or username…" autocomplete="off">
         </div>
         <button class="button accent" id="printBtn" type="button">🖨️ Print / Save PDF</button>
       </aside>
@@ -331,8 +402,18 @@
 
     function render() {
       const cid = $("classSelect").value;
+      const searchTerm = ($("studentSearch")?.value || "").trim().toLowerCase();
+      if ($("switchStudentReport")) {
+        $("switchStudentReport").href = cid ? `./student-report.html?class=${encodeURIComponent(cid)}` : "./student-report.html";
+      }
       const students = data.students.filter((student) => student.classId === cid);
+      const filteredStudents = searchTerm
+        ? students.filter((s) => `${s.name || ""} ${s.username || ""}`.toLowerCase().includes(searchTerm))
+        : students;
       const sums = students.map(studentSummary).sort((a, b) => b.percent - a.percent);
+      const visibleSums = searchTerm
+        ? sums.filter((s) => filteredStudents.some((fs) => fs.id === s.student.id))
+        : sums;
       const gradedStudents = sums.filter((summary) => summary.gradedSubjects > 0);
       const avgGpa = gradedStudents.length
         ? gradedStudents.reduce((sum, item) => sum + item.gpa, 0) / gradedStudents.length
@@ -398,21 +479,25 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>Student</th><th>Completed</th><th>Missing</th><th>Score</th><th>Grade</th><th>GPA</th></tr>
+              <tr><th>Student</th><th>Completed</th><th>Missing</th><th>Score</th><th>Grade</th><th>GPA</th><th>Report</th></tr>
             </thead>
             <tbody>
-              ${sums
+              ${visibleSums.length ? visibleSums
                 .map(
-                  (s) => `<tr>
-                    <td><strong>${esc(nameOf(s.student))}</strong></td>
-                    <td>${s.done}</td>
-                    <td>${s.missing}</td>
-                    <td>${s.max ? pct(s.percent) : "—"}</td>
-                    <td>${esc(s.grade.letter)}</td>
-                    <td>${s.gradedSubjects ? s.gpa.toFixed(2) : "—"}</td>
-                  </tr>`
+                  (s) => {
+                    const reportHref = `./student-report.html?student=${encodeURIComponent(s.student.id)}&class=${encodeURIComponent(cid)}`;
+                    return `<tr>
+                      <td><a class="student-link" href="${reportHref}">${esc(nameOf(s.student))}</a></td>
+                      <td class="num-cell">${s.done}</td>
+                      <td class="num-cell">${s.missing}</td>
+                      <td class="num-cell">${s.max ? pct(s.percent) : "—"}</td>
+                      <td class="num-cell">${esc(s.grade.letter)}</td>
+                      <td class="num-cell">${s.gradedSubjects ? s.gpa.toFixed(2) : "—"}</td>
+                      <td><a class="mini-link" href="${reportHref}">Open →</a></td>
+                    </tr>`;
+                  }
                 )
-                .join("")}
+                .join("") : '<tr><td colspan="7">No students match your search.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -465,10 +550,15 @@
       $("classSelect").innerHTML = data.classes
         .map((item) => `<option value="${esc(item.id)}">${esc(item.name || "Class")}</option>`)
         .join("");
+      const requestedClass = new URLSearchParams(location.search).get("class");
+      if (requestedClass && data.classes.some((c) => c.id === requestedClass)) {
+        $("classSelect").value = requestedClass;
+      }
       render();
     }
 
     $("classSelect").addEventListener("change", render);
+    $("studentSearch")?.addEventListener("input", render);
     $("refreshBtn").addEventListener("click", () => location.reload());
     $("printBtn").addEventListener("click", () => window.print());
 

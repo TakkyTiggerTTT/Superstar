@@ -20,7 +20,8 @@
     .selector{display:grid;gap:13px;margin-top:16px}.field{display:grid;gap:7px}label{font-weight:850;color:#e8edff}select,input{width:100%;padding:13px 14px;border:1px solid var(--border);border-radius:12px;outline:0;color:var(--text);background:rgba(255,255,255,.075)}select option{color:#111}select:focus,input:focus{border-color:rgba(255,183,77,.65);box-shadow:0 0 0 4px rgba(255,183,77,.12)}
     .student-card{text-align:center}.photo{width:150px;height:150px;border-radius:34px;margin:0 auto 16px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),#ff7f7f);color:var(--accentText);font-size:4rem;font-weight:950;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.25);overflow:hidden}.student-name{font-size:1.8rem;font-weight:950}.pill-row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}.pill{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;background:rgba(255,183,77,.15);color:var(--accent);font-weight:900}.pill.green{background:rgba(121,232,173,.14);color:var(--green)}.pill.blue{background:rgba(145,170,255,.14);color:var(--blue)}.pill.red{background:rgba(255,142,142,.13);color:var(--red)}
     .subject-list{display:grid;gap:12px}.subject-card{padding:16px;border:1px solid var(--border);border-radius:16px;background:rgba(255,255,255,.055)}.subject-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}.subject-top h3{font-size:1.22rem}.subject-score{font-size:1.45rem;font-weight:950;color:var(--green);white-space:nowrap}.mini-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}.mini{padding:10px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:rgba(255,255,255,.05)}.mini span{display:block;color:var(--muted);font-size:.78rem}.mini strong{display:block;margin-top:5px;font-size:1rem}.progress{height:9px;margin-top:12px;border-radius:999px;background:rgba(255,255,255,.10);overflow:hidden}.bar{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--green));width:0%}
-    .detail{margin-top:16px}.table-wrap{overflow:auto;border:1px solid var(--border);border-radius:16px;background:rgba(255,255,255,.045)}table{width:100%;border-collapse:collapse;min-width:760px}th,td{padding:13px 14px;border-bottom:1px solid rgba(255,255,255,.10);text-align:left;vertical-align:top}th{color:#eaf0ff;background:rgba(255,255,255,.055);font-size:.86rem}tr:last-child td{border-bottom:0}.status{display:inline-flex;border-radius:999px;padding:5px 9px;font-size:.78rem;font-weight:900}.done{color:#072414;background:var(--green)}.notdone{color:#2a0910;background:var(--red)}.pending{color:#101936;background:#cbd6ff}.empty{padding:18px;border:1px dashed rgba(255,255,255,.16);border-radius:14px;color:var(--muted);text-align:center;background:rgba(255,255,255,.035)}.message{margin-top:14px;color:var(--red);font-weight:850}.ok{color:var(--green)}
+    .detail{margin-top:16px}.table-wrap{overflow:auto;border:1px solid var(--border);border-radius:16px;background:rgba(255,255,255,.045)}table{width:100%;border-collapse:collapse;min-width:540px}th,td{padding:13px 14px;border-bottom:1px solid rgba(255,255,255,.10);text-align:left;vertical-align:top}th{color:#eaf0ff;background:rgba(255,255,255,.055);font-size:.86rem}tr:last-child td{border-bottom:0}.status{display:inline-flex;border-radius:999px;padding:5px 9px;font-size:.78rem;font-weight:900}.done{color:#072414;background:var(--green)}.notdone{color:#2a0910;background:var(--red)}.pending{color:#101936;background:#cbd6ff}.empty{padding:18px;border:1px dashed rgba(255,255,255,.16);border-radius:14px;color:var(--muted);text-align:center;background:rgba(255,255,255,.035)}.message{margin-top:14px;color:var(--red);font-weight:850}.ok{color:var(--green)}
+    .report-switcher{display:inline-flex;gap:6px;padding:5px;border:1px solid var(--border);border-radius:14px;background:rgba(255,255,255,.05);margin-bottom:14px}.report-tab{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;font-weight:850;text-decoration:none;color:var(--muted)}.report-tab.active{color:var(--accentText);background:var(--accent)}
     .loading{display:grid;min-height:100vh;place-items:center;padding:24px;text-align:center}.loading .panel{max-width:520px}.loading h1{font-size:2rem;letter-spacing:0}.stack{display:grid;gap:18px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.section-title h2{margin:0}.subject-button{width:100%;text-align:left;border:1px solid var(--border);border-radius:14px;background:rgba(255,255,255,.055);color:var(--text);padding:13px;transition:.18s}.subject-button:hover,.subject-button.active{border-color:var(--accent);background:rgba(255,183,77,.12)}
     @media(max-width:1050px){.grid,.two{grid-template-columns:1fr}.stat-grid,.mini-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.top{flex-direction:column}h1{letter-spacing:-2px}}@media(max-width:560px){main{padding:84px 14px 70px}.stat-grid,.mini-stats{grid-template-columns:1fr}table{min-width:680px}.photo{width:124px;height:124px;border-radius:26px;font-size:3.2rem}}
   @media print{.donut-shell-sidebar,.donut-shell-menu-button,.donut-shell-collapse-button,.top-actions,.selector,#adminSelectorPanel{display:none!important}body{background:#fff!important;color:#000!important}main{padding:20px!important;width:100%!important}.panel,.stat,.subject-card,.table-wrap{box-shadow:none!important;background:#fff!important;color:#000!important;border-color:#ccc!important}.muted,.small{color:#333!important}th{background:#eee!important;color:#000!important}td,th{border-color:#ddd!important}.grid{display:block!important}}
@@ -33,6 +34,10 @@
     <div class="top">
       <div>
         <div class="eyebrow">📈 Admin student reports</div>
+        <div class="report-switcher" role="navigation" aria-label="Report type">
+          <a class="report-tab active" href="./student-report.html" aria-current="page">📈 Student Reports</a>
+          <a class="report-tab" id="switchClassReport" href="./class-report.html">📋 Class Reports</a>
+        </div>
         <h1>Student Reports</h1>
         <p class="lead">Admins can view each student’s GPA, completed grade items, missing work, and scores by subject. This uses ICT/current school data already saved in Firestore.</p>
       </div>
@@ -68,6 +73,14 @@
           <h2>Select student</h2>
           <p class="muted">Choose the student you want to inspect.</p>
           <div class="selector">
+            <div class="field">
+              <label for="classFilter">Filter by class</label>
+              <select id="classFilter"><option value="__all__">All classes</option></select>
+            </div>
+            <div class="field">
+              <label for="studentSearch">Search student</label>
+              <input id="studentSearch" type="search" placeholder="Search by name or username…" autocomplete="off">
+            </div>
             <div class="field">
               <label for="studentSelect">Student</label>
               <select id="studentSelect"></select>
@@ -194,13 +207,30 @@
         selectedStudentId = me.id;
         return;
       }
-      if(!data.students.length){
-        $("studentSelect").innerHTML = '<option value="">No students found</option>';
+      data.classes.sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
+      const currentClass = $("classFilter").value || "__all__";
+      $("classFilter").innerHTML = '<option value="__all__">All classes</option>' + data.classes.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name || "Class")}</option>`).join("");
+      if(currentClass !== "__all__" && data.classes.some(c => c.id === currentClass)) $("classFilter").value = currentClass;
+
+      data.students.sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
+      const classId = $("classFilter").value;
+      const term = ($("studentSearch").value || "").trim().toLowerCase();
+      const filtered = data.students.filter(s => {
+        if(classId !== "__all__" && s.classId !== classId) return false;
+        if(term && !`${s.name || ""} ${s.username || ""} ${className(s.classId)}`.toLowerCase().includes(term)) return false;
+        return true;
+      });
+
+      $("selectMessage").className = "small";
+      $("selectMessage").textContent = `Showing ${filtered.length} of ${data.students.length} students`;
+
+      if(!filtered.length){
+        $("studentSelect").innerHTML = '<option value="">No matching students</option>';
+        selectedStudentId = "";
         return;
       }
-      data.students.sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
-      $("studentSelect").innerHTML = data.students.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(nameOf(s))} · ${escapeHtml(className(s.classId))}</option>`).join("");
-      if(!selectedStudentId || !getStudent(selectedStudentId)) selectedStudentId = data.students[0].id;
+      $("studentSelect").innerHTML = filtered.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(nameOf(s))} · ${escapeHtml(className(s.classId))}</option>`).join("");
+      if(!selectedStudentId || !filtered.some(s => s.id === selectedStudentId)) selectedStudentId = filtered[0].id;
       $("studentSelect").value = selectedStudentId;
     }
 
@@ -213,6 +243,10 @@
 
     function renderReport(){
       const student = getStudent(selectedStudentId);
+      if($("switchClassReport")){
+        const targetClass = student?.classId || ($("classFilter")?.value !== "__all__" ? $("classFilter")?.value : "");
+        $("switchClassReport").href = targetClass ? `./class-report.html?class=${encodeURIComponent(targetClass)}` : "./class-report.html";
+      }
       if(!student){
         $("subjectSummary").innerHTML = '<div class="empty">No student selected.</div>';
         return;
@@ -317,6 +351,17 @@
       data.attempts = snapshotToArray(attemptsSnap);
       if(!isStaff(me.role)) {
         data.students = data.students.filter(s => s.id === me.id);
+      } else {
+        const params = new URLSearchParams(location.search);
+        const paramClass = params.get("class");
+        const paramStudent = params.get("student");
+        if(paramClass && data.classes.some(c => c.id === paramClass)) {
+          $("classFilter").innerHTML = '<option value="__all__">All classes</option>' + data.classes.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name || "Class")}</option>`).join("");
+          $("classFilter").value = paramClass;
+        }
+        if(paramStudent && data.students.some(s => s.id === paramStudent)) {
+          selectedStudentId = paramStudent;
+        }
       }
       renderStudentSelect();
       renderReport();
@@ -324,6 +369,8 @@
 
     $("refreshBtn").addEventListener("click", () => location.reload());
     $("printReportBtn")?.addEventListener("click", () => window.print());
+    $("classFilter")?.addEventListener("change", () => { renderStudentSelect(); renderReport(); });
+    $("studentSearch")?.addEventListener("input", () => { renderStudentSelect(); renderReport(); });
     $("studentSelect").addEventListener("change", () => { selectedStudentId = $("studentSelect").value; selectedSubjectId = "__all__"; renderReport(); });
     $("subjectSelect").addEventListener("change", () => { selectedSubjectId = $("subjectSelect").value; renderReport(); });
     $("subjectButtons").addEventListener("click", (e) => { const btn=e.target.closest("[data-subject]"); if(!btn) return; selectedSubjectId = btn.dataset.subject; renderReport(); });

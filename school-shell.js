@@ -577,10 +577,10 @@ function startNotificationBadgeRefresh() {
 
 const NAV_GROUPS = [
   ["Home", ["dashboard.html"]],
+  ["Reports", ["student-report.html", "class-report.html"]],
   ["Learning", ["grades.html", "announcements.html", "events.html", "calendar.html", "attendance.html", "quiz.html"]],
   ["Connect", ["messages.html", "notifications.html", "savelists.html"]],
   ["My School", ["profile.html", "leaderboard.html"]],
-  ["Reports", ["student-report.html", "class-report.html"]],
   ["Manage", ["accounts.html", "activity.html", "student-access.html", "owner.html"]]
 ];
 
