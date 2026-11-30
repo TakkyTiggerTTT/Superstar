@@ -3,7 +3,7 @@
 A zero-build, static multi-page web application (MPA) built with vanilla HTML, CSS, and ES modules backed by **Firebase Authentication** and **Cloud Firestore** (Firebase Web SDK v12.15.0).
 
 ## Roles & Access
-- **`student`**: Views personal dashboard, grades, announcements, events, ICT class calendar, attendance, quizzes, messages, notifications, profile, quiz points leaderboard, and personal SaveList.
+- **`student`**: Views personal dashboard, grades, announcements, events, ICT class calendar, attendance, quizzes, messages, notifications, profile, quiz points leaderboard, and personal Notes.
 - **`admin`** *(staff)*: Manages classes, subjects, grade categories, grades, quizzes, attendance, announcements, messages, and views Student Reports, Class Reports, and Student Accounts.
 - **`co-owner`** & **`owner`** *(management)*: All staff capabilities plus Activity Log, Student Access (read-only student data inspector), Owner Controls (WIP maintenance mode, default attendance percentage, staff account creation), and custom school notifications. Only `owner` can create `co-owner` accounts.
 
@@ -35,7 +35,7 @@ Dates for attendance and the class calendar use **ICT (`Asia/Bangkok`, UTC+7)**.
 ### Pages
 - **Entry & Maintenance**: `index.html`, `dashboard.html`, `maintenance.html`
 - **Academics**: `grades.html`, `quiz.html`, `attendance.html`, `calendar.html`
-- **Communication & Personal**: `announcements.html`, `events.html`, `messages.html`, `notifications.html`, `profile.html`, `savelists.html`
+- **Communication & Personal**: `announcements.html`, `events.html`, `messages.html`, `notifications.html`, `profile.html`, `notes.html`
 - **Reports & Rankings**: `leaderboard.html`, `student-report.html`, `class-report.html`
 - **Administration**: `accounts.html`, `owner.html`, `student-access.html`, `activity.html`
 

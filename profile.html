@@ -105,7 +105,7 @@
             <button class="tab" data-tab="quizzes" type="button">Quizzes</button>
             <button class="tab" data-tab="announcements" type="button">Announcements</button>
             <button class="tab" data-tab="events" type="button">Events</button>
-            <button class="tab" data-tab="saves" type="button">SaveList</button>
+            <button class="tab" data-tab="saves" type="button">Notes</button>
             <button id="studentsTab" class="tab hidden" data-tab="students" type="button">Students</button>
           </div>
 
@@ -119,7 +119,7 @@
           <section id="tab-quizzes" class="panel tabPanel hidden"><h2>Quiz history</h2><div id="quizList" class="list"></div></section>
           <section id="tab-announcements" class="panel tabPanel hidden"><h2>Announcements received</h2><div id="announcementList" class="list"></div></section>
           <section id="tab-events" class="panel tabPanel hidden"><h2>Events assigned</h2><div id="eventList" class="list"></div></section>
-          <section id="tab-saves" class="panel tabPanel hidden"><h2>SaveList items</h2><div id="saveList" class="list"></div></section>
+          <section id="tab-saves" class="panel tabPanel hidden"><h2>Notes</h2><div id="saveList" class="list"></div></section>
           <section id="tab-students" class="panel tabPanel hidden">
             <h2>Student profiles</h2>
             <div class="field"><input id="studentSearch" placeholder="Search students…" /></div>
@@ -209,7 +209,7 @@
       $("retakeStat").textContent = "—";
       $("pageLead").textContent = canAdmin
         ? "View student profiles and add student pictures."
-        : "View your student profile, quiz results, announcements, events, and SaveList.";
+        : "View your student profile, quiz results, announcements, events, and Notes.";
 
       ["detailsList", "latestList", "quizList", "announcementList", "eventList", "saveList", "studentList"].forEach((id) => {
         $(id).innerHTML = skeletonRowsHtml(3);
@@ -310,7 +310,7 @@
       $("eventList").innerHTML = evs.length ? evs.map((e)=>row("📅", e.title || "Event", `${esc(e.location || "No location")} · ${date(e.startAt||e.startTime||e.createdAt)}`, `<a class="button secondary" href="./events.html">View</a>`)).join("") : `<div class="empty">No events assigned.</div>`;
 
       const sv = savesFor(user.id);
-      $("saveList").innerHTML = sv.length ? sv.map((s)=>row("💾", s.title || "Saved item", `Updated ${date(s.updatedAt||s.createdAt)}`, `<a class="button secondary" href="./savelists.html">Open</a>`)).join("") : `<div class="empty">No SaveList items yet.</div>`;
+      $("saveList").innerHTML = sv.length ? sv.map((s)=>row("📓", s.title || "Untitled note", `Updated ${date(s.updatedAt||s.createdAt)}`, `<a class="button secondary" href="./notes.html">Open</a>`)).join("") : `<div class="empty">No notes yet.</div>`;
     }
 
     function renderStudents(){
@@ -356,14 +356,14 @@
           attempts = await safeLoad("quiz attempts", async()=>docs(await getDocs(collection(db,"quizAttempts"))));
           announcements = await safeLoad("announcements", async()=>docs(await getDocs(collection(db,"announcements"))));
           events = await safeLoad("events", async()=>docs(await getDocs(collection(db,"events"))));
-          saves = await safeLoad("SaveList", async()=>docs(await getDocs(collection(db,"savelists"))));
+          saves = await safeLoad("Notes", async()=>docs(await getDocs(collection(db,"savelists"))));
         } else {
           users = [me];
           classes = await safeLoad("class", async()=> me.classId ? docs(await getDocs(query(collection(db,"classes"), limit(100)))) : []);
           attempts = await safeLoad("your quiz attempts", async()=>docs(await getDocs(query(collection(db,"quizAttempts"), where("studentId","==",me.id)))));
           announcements = await safeLoad("your announcements", async()=>docs(await getDocs(query(collection(db,"announcements"), where("recipientIds","array-contains",me.id)))));
           events = await safeLoad("your events", async()=>docs(await getDocs(query(collection(db,"events"), where("recipientIds","array-contains",me.id)))));
-          saves = await safeLoad("your SaveList", async()=>docs(await getDocs(query(collection(db,"savelists"), where("ownerId","==",me.id)))));
+          saves = await safeLoad("your Notes", async()=>docs(await getDocs(query(collection(db,"savelists"), where("ownerId","==",me.id)))));
         }
 
         if(!users.find((u)=>u.id === me.id)) users.push(me);
@@ -376,7 +376,7 @@
           if(selected && users.find((u)=>u.id === selected.id)) target = users.find((u)=>u.id === selected.id);
           else target = students[0] || me;
         }
-        $("pageLead").textContent = isAdmin(me.role) ? "View student profiles and add student pictures." : "View your student profile, quiz results, announcements, events, and SaveList.";
+        $("pageLead").textContent = isAdmin(me.role) ? "View student profiles and add student pictures." : "View your student profile, quiz results, announcements, events, and Notes.";
         render(target);
         showOnly("appView");
         debug("Loaded.");

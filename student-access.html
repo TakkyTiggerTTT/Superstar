@@ -101,7 +101,7 @@
             <button class="tab" type="button" data-tab="announcementsTab">Announcements</button>
             <button class="tab" type="button" data-tab="quizzesTab">Quizzes</button>
             <button class="tab" type="button" data-tab="eventsTab">Events</button>
-            <button class="tab" type="button" data-tab="savesTab">SaveList</button>
+            <button class="tab" type="button" data-tab="savesTab">Notes</button>
           </div>
 
           <div class="tab-page active" id="gradesTab"><div class="list" id="gradesList"></div></div>
@@ -318,7 +318,7 @@
         ? saves.sort((a,b)=>ms(b.updatedAt || b.createdAt)-ms(a.updatedAt || a.createdAt)).map((save) =>
             item(save.title || "Saved item", strip(save.bodyHtml || save.contentHtml || save.body || "").slice(0, 260), `Updated ${fmt(save.updatedAt || save.createdAt)}`, save.status || "")
           ).join("")
-        : '<div class="empty">This student has no SaveList items.</div>';
+        : '<div class="empty">This student has no Notes yet.</div>';
     }
 
     $("studentSearch").addEventListener("input", renderStudents);

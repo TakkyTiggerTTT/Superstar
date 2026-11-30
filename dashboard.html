@@ -857,7 +857,7 @@
       <div class="eyebrow">Connected school dashboard</div>
       <h1>Everything in one place.</h1>
       <p>
-        Open grades, announcements, SaveList, student accounts, and school tools from one dashboard.
+        Open grades, announcements, Notes, student accounts, and school tools from one dashboard.
       </p>
     </div>
 
@@ -988,9 +988,9 @@
           <span>Leaderboard</span>
         </a>
 
-        <a class="nav-item" href="./savelists.html">
-          <span class="nav-icon">💾</span>
-          <span>SaveList</span>
+        <a class="nav-item" href="./notes.html">
+          <span class="nav-icon">📓</span>
+          <span>Notes</span>
         </a>
 
         <a class="nav-item admin-only hidden" href="./accounts.html">
@@ -1385,7 +1385,7 @@
           quickCard("./student-report.html", "📈", "Student reports", "View GPA, completed work, scores by subject, and export/print reports."),
           quickCard("./class-report.html", "📋", "Class reports", "View class averages, missing work, and subject summaries."),
           quickCard("./leaderboard.html", "🏆", "Leaderboard", "View student rankings by quiz points."),
-          quickCard("./savelists.html", "💾", "SaveList moderation", "Review student saves, remove content, ban, and unban."),
+          quickCard("./notes.html", "📓", "Notes", "Write and draw personal notes, sketches, and study sheets."),
           quickCard("./accounts.html", "🔑", "Student accounts", "View student usernames and account details."),
           ...(management ? [
             quickCard("./activity.html", "🧾", "Activity log", "Review important staff actions."),
@@ -1403,7 +1403,7 @@
         quickCard("./notifications.html", "🔔", "Notifications", "See new quizzes, grades, announcements, events, and retakes."),
         quickCard("./profile.html", "👤", "My profile", "View your profile, class, points, and quiz progress."),
         quickCard("./leaderboard.html", "🏆", "Leaderboard", "See your quiz points ranking."),
-        quickCard("./savelists.html", "💾", "My SaveList", "Create and manage your school-monitored saved notes and images."),
+        quickCard("./notes.html", "📓", "My notes", "Write and draw personal notes, sketches, and study sheets."),
         quickCard("./grades.html", "🎓", "Student portal", "Open your full class and grade information.")
       ].join("");
     }
@@ -1467,7 +1467,7 @@
         summaryCard("Subjects", dashboardData.subjects.length, `${dashboardData.categories.length} grade items`),
         summaryCard("Quizzes", dashboardData.quizzes?.length || 0, "Created quiz assignments"),
         summaryCard("Announcements", dashboardData.announcements.length, "Published school messages"),
-        summaryCard("SaveLists", dashboardData.saves.length, `${bannedStudents.length} banned students`)
+        summaryCard("Notes", dashboardData.saves.length, "Saved notes")
       ].join("");
 
       elements.quickGrid.innerHTML = renderQuickGrid(currentProfile.role);
@@ -1489,7 +1489,7 @@
                   <strong>${escapeHtml(student.name || student.username || "Student")}</strong>
                   <small>${escapeHtml(className)} · @${escapeHtml(student.username || "")}</small>
                 </div>
-                <span class="pill${student.savelistBanned ? " danger" : ""}">${student.savelistBanned ? "Banned" : "Active"}</span>
+                <span class="pill">Active</span>
               </div>
             `;
           }).join("")
@@ -1506,12 +1506,6 @@
           <div class="list-item">
             <div><strong>Incomplete grade records</strong><small>Marked not done</small></div>
             <span class="pill warning">${notDoneGrades.length}</span>
-          </div>
-        `,
-        `
-          <div class="list-item">
-            <div><strong>SaveList bans</strong><small>Students currently blocked</small></div>
-            <span class="pill${bannedStudents.length ? " danger" : ""}">${bannedStudents.length}</span>
           </div>
         `
       ].join("");
@@ -1616,12 +1610,7 @@
           }).join("")
         : '<div class="empty-state">No grade records are available yet.</div>';
 
-      if (currentProfile.savelistBanned === true) {
-        elements.banNotice.classList.remove("hidden");
-        elements.banNotice.textContent = `Your SaveList access is banned. Reason: ${currentProfile.savelistBanReason || "No reason provided."}`;
-      } else {
-        elements.banNotice.classList.add("hidden");
-      }
+      elements.banNotice.classList.add("hidden");
 
       renderAnnouncements(visibleAnnouncements);
     }

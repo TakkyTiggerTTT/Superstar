@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="icon" type="image/png" href="./favicon.png">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Superstar Notes — write and draw study notes">
+  <title>Superstar Notes</title>
+  <style>
+    :root {
+      --bg: #070a14;
+      --panel: rgba(255, 255, 255, 0.075);
+      --panel-solid: #11182c;
+      --panel-soft: #1b2238;
+      --border: rgba(255, 255, 255, 0.16);
+      --text: #ffffff;
+      --muted: #aeb9d2;
+      --accent: #ffb74d;
+      --accent-text: #261600;
+      --blue: #91aaff;
+      --success: #79e8ad;
+      --danger: #ff8e8e;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      min-height: 100vh;
+      color: var(--text);
+      background: radial-gradient(circle at 75% -10%, #263b73, transparent 38rem), var(--bg);
+      font-family: Inter, Arial, Helvetica, sans-serif;
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    a { color: inherit; }
+    .hidden { display: none !important; }
+
+    main {
+      width: min(1320px, 100%);
+      margin: 0 auto;
+      padding: 42px 22px 80px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding: 7px 13px;
+      border: 1px solid rgba(145, 170, 255, .3);
+      border-radius: 999px;
+      color: #c6d1ff;
+      background: rgba(145, 170, 255, .10);
+      font-weight: 800;
+      font-size: .88rem;
+    }
+    h1 {
+      margin-bottom: 8px;
+      font-size: clamp(2.6rem, 6vw, 4.4rem);
+      line-height: .96;
+      letter-spacing: -2.5px;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1.55;
+      max-width: 680px;
+    }
+    .top-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 40px;
+      padding: 9px 15px;
+      border: 0;
+      border-radius: 11px;
+      font-weight: 800;
+      text-decoration: none;
+      transition: transform .15s ease, background .15s ease, border-color .15s ease;
+    }
+    .button:hover { transform: translateY(-1px); }
+    .secondary-button { color: var(--text); border: 1px solid var(--border); background: var(--panel); }
+    .accent-button { color: var(--accent-text); background: var(--accent); }
+    .danger-button { color: var(--danger); border: 1px solid rgba(255,142,142,.35); background: rgba(255,142,142,.10); }
+    .mini-btn {
+      min-height: 32px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: .84rem;
+      font-weight: 750;
+      color: var(--text);
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,.06);
+    }
+    .mini-btn:hover { background: rgba(255,255,255,.12); }
+    .mini-btn.active {
+      color: var(--accent-text);
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .notes-layout {
+      display: grid;
+      grid-template-columns: minmax(270px, 320px) minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: rgba(17, 24, 44, .94);
+      box-shadow: 0 22px 60px rgba(0,0,0,.22);
+    }
+
+    /* Left library */
+    .library-head {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .library-head .button { width: 100%; }
+    .search-input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      outline: none;
+      color: var(--text);
+      background: rgba(255,255,255,.07);
+      margin-bottom: 10px;
+    }
+    .search-input:focus {
+      border-color: rgba(255,183,77,.65);
+      box-shadow: 0 0 0 3px rgba(255,183,77,.12);
+    }
+    .filter-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .notes-list {
+      display: grid;
+      gap: 9px;
+      max-height: 70vh;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .note-card {
+      display: grid;
+      gap: 6px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      background: rgba(255,255,255,.04);
+      text-align: left;
+      color: var(--text);
+      transition: border-color .15s ease, background .15s ease;
+    }
+    .note-card:hover { background: rgba(255,255,255,.08); }
+    .note-card.active {
+      border-color: var(--accent);
+      background: rgba(255,183,77,.12);
+    }
+    .note-card[data-color="gold"] { border-left: 4px solid #ffb74d; }
+    .note-card[data-color="blue"] { border-left: 4px solid #7fb0ff; }
+    .note-card[data-color="mint"] { border-left: 4px solid #6de6a8; }
+    .note-card[data-color="rose"] { border-left: 4px solid #ff7b89; }
+    .note-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .note-card-title {
+      font-weight: 800;
+      font-size: .95rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .note-card-snippet {
+      color: var(--muted);
+      font-size: .82rem;
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .note-card-thumb {
+      width: 100%;
+      max-height: 74px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: #0b1020;
+    }
+    .note-card-date {
+      color: var(--muted);
+      font-size: .75rem;
+    }
+    .empty-box {
+      padding: 20px;
+      border: 1px dashed rgba(255,255,255,.18);
+      border-radius: 13px;
+      color: var(--muted);
+      text-align: center;
+      font-size: .9rem;
+      line-height: 1.45;
+    }
+
+    /* Right editor */
+    .editor-panel { display: grid; gap: 14px; }
+    .editor-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .title-input {
+      flex: 1 1 240px;
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      outline: none;
+      color: var(--text);
+      background: rgba(255,255,255,.07);
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+    .title-input:focus {
+      border-color: rgba(255,183,77,.65);
+      box-shadow: 0 0 0 3px rgba(255,183,77,.12);
+    }
+    .color-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: rgba(255,255,255,.04);
+    }
+    .color-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      padding: 0;
+    }
+    .color-dot.active { border-color: #fff; transform: scale(1.12); }
+    .editor-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .save-status {
+      color: var(--muted);
+      font-size: .84rem;
+      font-weight: 700;
+    }
+    .save-status.success { color: var(--success); }
+    .save-status.error { color: var(--danger); }
+
+    .mode-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .mode-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* Write section */
+    .write-section { display: grid; gap: 8px; }
+    .format-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .note-body {
+      min-height: 170px;
+      max-height: 360px;
+      overflow-y: auto;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(255,255,255,.05);
+      color: var(--text);
+      line-height: 1.6;
+      outline: none;
+    }
+    .note-body:focus {
+      border-color: rgba(255,183,77,.65);
+      box-shadow: 0 0 0 3px rgba(255,183,77,.10);
+    }
+    .note-body:empty::before {
+      content: attr(data-placeholder);
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .note-body ul, .note-body ol { padding-left: 22px; }
+
+    /* Draw section */
+    .draw-section { display: grid; gap: 10px; }
+    .draw-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(255,255,255,.04);
+    }
+    .tool-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,.25);
+      padding: 0;
+    }
+    .swatch.active {
+      border-color: #fff;
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+    .size-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: .82rem;
+      font-weight: 700;
+    }
+    .size-label input[type="range"] { width: 88px; accent-color: var(--accent); }
+    .paper-select {
+      padding: 5px 9px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: rgba(255,255,255,.07);
+      color: var(--text);
+      font-size: .84rem;
+    }
+    .paper-select option { color: #111; }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      background-color: #0b1020;
+    }
+    .canvas-wrap[data-paper="dark"] {
+      background-color: #0b1020;
+      background-image: none;
+    }
+    .canvas-wrap[data-paper="grid"] {
+      background-color: #0b1020;
+      background-image:
+        linear-gradient(to right, rgba(145,170,255,.11) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(145,170,255,.11) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    .canvas-wrap[data-paper="lined"] {
+      background-color: #0b1020;
+      background-image: linear-gradient(to bottom, rgba(145,170,255,.14) 1px, transparent 1px);
+      background-size: 100% 32px;
+    }
+    .canvas-wrap[data-paper="light"] {
+      background-color: #f8fafc;
+      background-image: none;
+    }
+    #drawCanvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1200 / 720;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .loading-screen {
+      display: grid;
+      min-height: 100vh;
+      place-items: center;
+      padding: 24px;
+      text-align: center;
+    }
+    .loading-card {
+      width: min(420px, 100%);
+      padding: 28px;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      background: rgba(17,24,44,.96);
+    }
+    .spinner {
+      width: 40px;
+      height: 40px;
+      margin: 0 auto 14px;
+      border: 4px solid rgba(255,255,255,.14);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .85s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 960px) {
+      .topbar { flex-direction: column; }
+      .notes-layout { grid-template-columns: 1fr; }
+      .notes-list { max-height: 280px; }
+    }
+  </style>
+  <link rel="stylesheet" href="./school-shell.css">
+  <script type="module" src="./school-shell.js"></script>
+</head>
+<body>
+  <section class="loading-screen" id="loadingView">
+    <div class="loading-card">
+      <div class="spinner"></div>
+      <h2>Opening Notes</h2>
+      <p class="subtitle">Loading your saved notes and drawings…</p>
+    </div>
+  </section>
+
+  <main class="hidden" id="appView">
+    <div class="topbar">
+      <div>
+        <div class="eyebrow">📓 Personal Workspace</div>
+        <h1>Notes</h1>
+        <p class="subtitle">Write and draw study notes, sketches, and ideas. Saved to your account.</p>
+      </div>
+      <div class="top-actions">
+        <a class="button secondary-button" href="./dashboard.html">🏫 Dashboard</a>
+        <button class="button secondary-button" id="refreshBtn" type="button">↻ Refresh</button>
+      </div>
+    </div>
+
+    <div class="notes-layout">
+      <aside class="panel">
+        <div class="library-head">
+          <button class="button accent-button" id="newNoteBtn" type="button">+ New note</button>
+        </div>
+        <input class="search-input" id="noteSearch" type="search" placeholder="Search notes...">
+        <div class="filter-pills">
+          <button class="mini-btn active" type="button" data-filter="all">All</button>
+          <button class="mini-btn" type="button" data-filter="pinned">Pinned</button>
+          <button class="mini-btn" type="button" data-filter="drawing">Has drawing</button>
+        </div>
+        <div class="notes-list" id="notesList"></div>
+      </aside>
+
+      <section class="panel editor-panel">
+        <div class="editor-header">
+          <input class="title-input" id="noteTitle" type="text" maxlength="120" placeholder="Note title...">
+          <div class="color-dots" aria-label="Note color">
+            <button class="color-dot active" type="button" data-color="default" style="background:#3a4563;" title="Default"></button>
+            <button class="color-dot" type="button" data-color="gold" style="background:#ffb74d;" title="Gold"></button>
+            <button class="color-dot" type="button" data-color="blue" style="background:#7fb0ff;" title="Blue"></button>
+            <button class="color-dot" type="button" data-color="mint" style="background:#6de6a8;" title="Mint"></button>
+            <button class="color-dot" type="button" data-color="rose" style="background:#ff7b89;" title="Rose"></button>
+          </div>
+          <div class="editor-actions">
+            <button class="button secondary-button" id="pinNoteBtn" type="button">📌 Pin</button>
+            <button class="button accent-button" id="saveNoteBtn" type="button">Save</button>
+            <button class="button danger-button hidden" id="deleteNoteBtn" type="button">Delete</button>
+          </div>
+        </div>
+
+        <div class="mode-bar">
+          <div class="mode-tabs">
+            <button class="mini-btn active" id="modeBoth" type="button">Write + Draw</button>
+            <button class="mini-btn" id="modeWrite" type="button">Write only</button>
+            <button class="mini-btn" id="modeDraw" type="button">Draw only</button>
+          </div>
+          <span class="save-status" id="saveStatus">Ready</span>
+        </div>
+
+        <div class="write-section" id="writeSection">
+          <div class="format-toolbar">
+            <button class="mini-btn" type="button" data-cmd="bold"><strong>B</strong></button>
+            <button class="mini-btn" type="button" data-cmd="italic"><em>I</em></button>
+            <button class="mini-btn" type="button" data-cmd="underline"><u>U</u></button>
+            <button class="mini-btn" type="button" data-cmd="insertUnorderedList">• List</button>
+            <button class="mini-btn" type="button" data-cmd="insertOrderedList">1. List</button>
+            <button class="mini-btn" type="button" data-cmd="removeFormat">Clear</button>
+          </div>
+          <div class="note-body" id="noteBody" contenteditable="true" data-placeholder="Write your notes here..."></div>
+        </div>
+
+        <div class="draw-section" id="drawSection">
+          <div class="draw-toolbar">
+            <div class="tool-group">
+              <button class="mini-btn active" type="button" data-tool="pen">✏️ Pen</button>
+              <button class="mini-btn" type="button" data-tool="highlighter">🖍️ Highlight</button>
+              <button class="mini-btn" type="button" data-tool="eraser">🧽 Eraser</button>
+            </div>
+            <div class="tool-group" id="swatchGroup">
+              <button class="swatch active" type="button" data-swatch="#ffffff" style="background:#ffffff;" title="White"></button>
+              <button class="swatch" type="button" data-swatch="#ffb74d" style="background:#ffb74d;" title="Gold"></button>
+              <button class="swatch" type="button" data-swatch="#7fb0ff" style="background:#7fb0ff;" title="Blue"></button>
+              <button class="swatch" type="button" data-swatch="#6de6a8" style="background:#6de6a8;" title="Mint"></button>
+              <button class="swatch" type="button" data-swatch="#ff7b89" style="background:#ff7b89;" title="Rose"></button>
+              <button class="swatch" type="button" data-swatch="#c49bff" style="background:#c49bff;" title="Purple"></button>
+              <button class="swatch" type="button" data-swatch="#11182c" style="background:#11182c;" title="Ink"></button>
+              <input id="customColor" type="color" value="#ffffff" title="Custom color" style="width:28px;height:26px;border:0;background:none;padding:0;cursor:pointer;">
+            </div>
+            <label class="size-label">
+              Size <input id="brushSize" type="range" min="1" max="28" value="4">
+              <span id="brushSizeValue">4</span>
+            </label>
+            <select class="paper-select" id="paperSelect" aria-label="Paper style">
+              <option value="dark">Dark</option>
+              <option value="grid">Grid</option>
+              <option value="lined">Ruled</option>
+              <option value="light">Whiteboard</option>
+            </select>
+            <div class="tool-group">
+              <button class="mini-btn" id="undoBtn" type="button" disabled>↩ Undo</button>
+              <button class="mini-btn" id="redoBtn" type="button" disabled>↪ Redo</button>
+              <button class="mini-btn" id="clearCanvasBtn" type="button">Clear</button>
+              <button class="mini-btn" id="downloadPngBtn" type="button">⬇ PNG</button>
+            </div>
+          </div>
+          <div class="canvas-wrap" id="canvasWrap" data-paper="dark">
+            <canvas id="drawCanvas" width="1200" height="720"></canvas>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module">
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
+    import {
+      collection,
+      query,
+      where,
+      getDocs,
+      getDoc,
+      addDoc,
+      setDoc,
+      deleteDoc,
+      doc,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+    import { auth, db } from "./firebase-init.js";
+
+    const els = {
+      loadingView: document.getElementById("loadingView"),
+      appView: document.getElementById("appView"),
+      refreshBtn: document.getElementById("refreshBtn"),
+      newNoteBtn: document.getElementById("newNoteBtn"),
+      noteSearch: document.getElementById("noteSearch"),
+      notesList: document.getElementById("notesList"),
+      noteTitle: document.getElementById("noteTitle"),
+      pinNoteBtn: document.getElementById("pinNoteBtn"),
+      saveNoteBtn: document.getElementById("saveNoteBtn"),
+      deleteNoteBtn: document.getElementById("deleteNoteBtn"),
+      saveStatus: document.getElementById("saveStatus"),
+      modeBoth: document.getElementById("modeBoth"),
+      modeWrite: document.getElementById("modeWrite"),
+      modeDraw: document.getElementById("modeDraw"),
+      writeSection: document.getElementById("writeSection"),
+      drawSection: document.getElementById("drawSection"),
+      noteBody: document.getElementById("noteBody"),
+      canvasWrap: document.getElementById("canvasWrap"),
+      drawCanvas: document.getElementById("drawCanvas"),
+      customColor: document.getElementById("customColor"),
+      brushSize: document.getElementById("brushSize"),
+      brushSizeValue: document.getElementById("brushSizeValue"),
+      paperSelect: document.getElementById("paperSelect"),
+      undoBtn: document.getElementById("undoBtn"),
+      redoBtn: document.getElementById("redoBtn"),
+      clearCanvasBtn: document.getElementById("clearCanvasBtn"),
+      downloadPngBtn: document.getElementById("downloadPngBtn")
+    };
+
+    const ctx = els.drawCanvas.getContext("2d");
+    let currentUser = null;
+    let currentProfile = null;
+    let notes = [];
+    let activeNoteId = null;
+    let activeFilter = "all";
+    let noteColor = "default";
+    let isPinned = false;
+    let currentImages = [];
+    let isDirty = false;
+
+    // Drawing state
+    let tool = "pen";
+    let strokeColor = "#ffffff";
+    let strokeSize = 4;
+    let isDrawing = false;
+    let lastPoint = null;
+    let midPoint = null;
+    let history = [];
+    let historyIndex = -1;
+    let hasInk = false;
+
+    function showView(view) {
+      els.loadingView.classList.toggle("hidden", view !== "loading");
+      els.appView.classList.toggle("hidden", view !== "app");
+    }
+
+    function setStatus(text, type = "") {
+      els.saveStatus.textContent = text;
+      els.saveStatus.className = `save-status${type ? ` ${type}` : ""}`;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function timestampMs(ts) {
+      if (!ts) return 0;
+      if (typeof ts.toMillis === "function") return ts.toMillis();
+      if (typeof ts.seconds === "number") return ts.seconds * 1000;
+      return 0;
+    }
+
+    function formatShortDate(ts) {
+      const ms = timestampMs(ts);
+      if (!ms) return "Just now";
+      return new Date(ms).toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    function sanitizeRichHtml(rawHtml) {
+      const template = document.createElement("template");
+      template.innerHTML = rawHtml || "";
+      const allowed = new Set(["B", "STRONG", "I", "EM", "U", "BR", "P", "DIV", "UL", "OL", "LI", "SPAN"]);
+      const walk = (node) => {
+        [...node.childNodes].forEach((child) => {
+          if (child.nodeType === Node.TEXT_NODE) return;
+          if (child.nodeType !== Node.ELEMENT_NODE) {
+            child.remove();
+            return;
+          }
+          if (!allowed.has(child.tagName)) {
+            const frag = document.createDocumentFragment();
+            while (child.firstChild) frag.appendChild(child.firstChild);
+            child.replaceWith(frag);
+            return;
+          }
+          [...child.attributes].forEach((attr) => child.removeAttribute(attr.name));
+          walk(child);
+        });
+      };
+      walk(template.content);
+      return template.innerHTML.trim();
+    }
+
+    function plainTextFromHtml(html) {
+      const div = document.createElement("div");
+      div.innerHTML = html || "";
+      return (div.textContent || div.innerText || "").trim();
+    }
+
+    function updateHistoryButtons() {
+      els.undoBtn.disabled = historyIndex <= 0;
+      els.redoBtn.disabled = historyIndex >= history.length - 1;
+    }
+
+    function pushHistory() {
+      const snap = ctx.getImageData(0, 0, els.drawCanvas.width, els.drawCanvas.height);
+      history = history.slice(0, historyIndex + 1);
+      history.push(snap);
+      if (history.length > 25) {
+        history.shift();
+      }
+      historyIndex = history.length - 1;
+      updateHistoryButtons();
+    }
+
+    function resetCanvasHistory() {
+      history = [];
+      historyIndex = -1;
+      pushHistory();
+    }
+
+    function clearCanvas() {
+      ctx.clearRect(0, 0, els.drawCanvas.width, els.drawCanvas.height);
+      hasInk = false;
+      pushHistory();
+      isDirty = true;
+      setStatus("Unsaved changes");
+    }
+
+    function loadDrawingData(dataUrl) {
+      ctx.clearRect(0, 0, els.drawCanvas.width, els.drawCanvas.height);
+      if (!dataUrl) {
+        hasInk = false;
+        resetCanvasHistory();
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        ctx.clearRect(0, 0, els.drawCanvas.width, els.drawCanvas.height);
+        ctx.drawImage(img, 0, 0, els.drawCanvas.width, els.drawCanvas.height);
+        hasInk = true;
+        resetCanvasHistory();
+      };
+      img.src = dataUrl;
+    }
+
+    function setNoteColor(color) {
+      noteColor = color || "default";
+      document.querySelectorAll(".color-dot").forEach((dot) => {
+        dot.classList.toggle("active", dot.dataset.color === noteColor);
+      });
+    }
+
+    function setPinned(pinned) {
+      isPinned = Boolean(pinned);
+      els.pinNoteBtn.textContent = isPinned ? "📌 Pinned" : "📌 Pin";
+      els.pinNoteBtn.classList.toggle("accent-button", isPinned);
+      els.pinNoteBtn.classList.toggle("secondary-button", !isPinned);
+    }
+
+    function setMode(mode) {
+      els.modeBoth.classList.toggle("active", mode === "both");
+      els.modeWrite.classList.toggle("active", mode === "write");
+      els.modeDraw.classList.toggle("active", mode === "draw");
+      els.writeSection.classList.toggle("hidden", mode === "draw");
+      els.drawSection.classList.toggle("hidden", mode === "write");
+    }
+
+    function setPaper(paper) {
+      const value = paper || "dark";
+      els.paperSelect.value = value;
+      els.canvasWrap.dataset.paper = value;
+    }
+
+    function startNewNote() {
+      if (isDirty && !confirm("Discard unsaved changes to this note?")) return;
+      activeNoteId = null;
+      currentImages = [];
+      els.noteTitle.value = "";
+      els.noteBody.innerHTML = "";
+      setNoteColor("default");
+      setPinned(false);
+      setPaper("dark");
+      ctx.clearRect(0, 0, els.drawCanvas.width, els.drawCanvas.height);
+      hasInk = false;
+      resetCanvasHistory();
+      els.deleteNoteBtn.classList.add("hidden");
+      isDirty = false;
+      setStatus("New note");
+      renderNotesList();
+      els.noteTitle.focus();
+    }
+
+    function openNote(noteId) {
+      if (isDirty && !confirm("Discard unsaved changes to this note?")) return;
+      const note = notes.find((item) => item.id === noteId);
+      if (!note) return;
+      activeNoteId = note.id;
+      currentImages = Array.isArray(note.images) ? note.images : [];
+      els.noteTitle.value = note.title || "";
+      els.noteBody.innerHTML = sanitizeRichHtml(note.bodyHtml || "");
+      setNoteColor(note.noteColor || "default");
+      setPinned(note.pinned === true);
+      setPaper(note.canvasBg || "dark");
+      loadDrawingData(note.drawingData || "");
+      els.deleteNoteBtn.classList.remove("hidden");
+      isDirty = false;
+      setStatus(`Opened · ${formatShortDate(note.updatedAt || note.createdAt)}`);
+      renderNotesList();
+    }
+
+    function renderNotesList() {
+      const q = els.noteSearch.value.trim().toLowerCase();
+      const filtered = notes.filter((note) => {
+        if (activeFilter === "pinned" && !note.pinned) return false;
+        if (activeFilter === "drawing" && !note.drawingData) return false;
+        if (q) {
+          const text = `${note.title || ""} ${plainTextFromHtml(note.bodyHtml || "")}`.toLowerCase();
+          if (!text.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        els.notesList.innerHTML = `<div class="empty-box">${notes.length ? "No notes match your filter." : "No notes yet. Click + New note to start."}</div>`;
+        return;
+      }
+
+      els.notesList.innerHTML = filtered.map((note) => {
+        const snippet = plainTextFromHtml(note.bodyHtml || "");
+        return `
+          <button class="note-card${note.id === activeNoteId ? " active" : ""}" type="button" data-note-id="${escapeHtml(note.id)}" data-color="${escapeHtml(note.noteColor || "default")}">
+            <div class="note-card-top">
+              <span class="note-card-title">${escapeHtml(note.title || "Untitled note")}</span>
+              ${note.pinned ? '<span title="Pinned">📌</span>' : ""}
+            </div>
+            ${snippet ? `<div class="note-card-snippet">${escapeHtml(snippet)}</div>` : ""}
+            ${note.drawingData ? `<img class="note-card-thumb" src="${escapeHtml(note.drawingData)}" alt="Drawing preview">` : ""}
+            <div class="note-card-date">${escapeHtml(formatShortDate(note.updatedAt || note.createdAt))}</div>
+          </button>
+        `;
+      }).join("");
+
+      els.notesList.querySelectorAll("[data-note-id]").forEach((btn) => {
+        btn.addEventListener("click", () => openNote(btn.dataset.noteId));
+      });
+    }
+
+    async function loadNotes() {
+      const q = query(collection(db, "savelists"), where("ownerId", "==", currentUser.uid));
+      const snap = await getDocs(q);
+      notes = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => {
+          if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+          return timestampMs(b.updatedAt || b.createdAt) - timestampMs(a.updatedAt || a.createdAt);
+        });
+      renderNotesList();
+    }
+
+    function exportDrawingData() {
+      if (!hasInk) return "";
+      let dataUrl = els.drawCanvas.toDataURL("image/webp", 0.85);
+      if (!dataUrl.startsWith("data:image/webp")) {
+        dataUrl = els.drawCanvas.toDataURL("image/png");
+      }
+      return dataUrl;
+    }
+
+    async function saveNote() {
+      const title = els.noteTitle.value.trim() || "Untitled note";
+      const bodyHtml = sanitizeRichHtml(els.noteBody.innerHTML);
+      const bodyText = plainTextFromHtml(bodyHtml);
+      const drawingData = exportDrawingData();
+
+      if (!bodyText && !drawingData && !els.noteTitle.value.trim()) {
+        setStatus("Add a title, text, or drawing first", "error");
+        return;
+      }
+
+      if (drawingData.length > 650000) {
+        setStatus("Drawing is too large to save. Try clearing some strokes.", "error");
+        return;
+      }
+
+      els.saveNoteBtn.disabled = true;
+      setStatus("Saving...");
+      try {
+        const payload = {
+          title,
+          bodyHtml,
+          images: currentImages,
+          drawingData,
+          canvasBg: els.paperSelect.value || "dark",
+          noteColor,
+          pinned: isPinned,
+          updatedAt: serverTimestamp()
+        };
+
+        if (activeNoteId) {
+          await setDoc(doc(db, "savelists", activeNoteId), payload, { merge: true });
+        } else {
+          const ref = await addDoc(collection(db, "savelists"), {
+            ...payload,
+            ownerId: currentUser.uid,
+            ownerName: currentProfile.name || currentProfile.username || "User",
+            ownerRole: currentProfile.role || "student",
+            ownerClassId: currentProfile.classId || "",
+            ownerClassName: currentProfile.className || "",
+            createdAt: serverTimestamp()
+          });
+          activeNoteId = ref.id;
+          els.deleteNoteBtn.classList.remove("hidden");
+        }
+
+        isDirty = false;
+        await loadNotes();
+        setStatus("Saved", "success");
+      } catch (err) {
+        console.error(err);
+        setStatus(err?.message || "Could not save note.", "error");
+      } finally {
+        els.saveNoteBtn.disabled = false;
+      }
+    }
+
+    async function deleteActiveNote() {
+      if (!activeNoteId) return;
+      if (!confirm("Delete this note permanently?")) return;
+      els.deleteNoteBtn.disabled = true;
+      try {
+        await deleteDoc(doc(db, "savelists", activeNoteId));
+        isDirty = false;
+        await loadNotes();
+        startNewNote();
+        setStatus("Deleted", "success");
+      } catch (err) {
+        console.error(err);
+        setStatus(err?.message || "Could not delete note.", "error");
+      } finally {
+        els.deleteNoteBtn.disabled = false;
+      }
+    }
+
+    // Canvas pointer drawing
+    function canvasPoint(event) {
+      const rect = els.drawCanvas.getBoundingClientRect();
+      return {
+        x: ((event.clientX - rect.left) / rect.width) * els.drawCanvas.width,
+        y: ((event.clientY - rect.top) / rect.height) * els.drawCanvas.height
+      };
+    }
+
+    function applyStrokeStyle() {
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      if (tool === "eraser") {
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = strokeSize * 2.2;
+      } else if (tool === "highlighter") {
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 0.32;
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = strokeSize * 2.8;
+      } else {
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = strokeSize;
+      }
+    }
+
+    els.drawCanvas.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      els.drawCanvas.setPointerCapture(event.pointerId);
+      isDrawing = true;
+      lastPoint = canvasPoint(event);
+      midPoint = lastPoint;
+      applyStrokeStyle();
+      ctx.beginPath();
+      ctx.arc(lastPoint.x, lastPoint.y, ctx.lineWidth / 2, 0, Math.PI * 2);
+      ctx.fillStyle = tool === "eraser" ? "#000" : strokeColor;
+      if (tool !== "highlighter") ctx.fill();
+      hasInk = true;
+    });
+
+    els.drawCanvas.addEventListener("pointermove", (event) => {
+      if (!isDrawing) return;
+      const pt = canvasPoint(event);
+      const nextMid = { x: (lastPoint.x + pt.x) / 2, y: (lastPoint.y + pt.y) / 2 };
+      applyStrokeStyle();
+      ctx.beginPath();
+      ctx.moveTo(midPoint.x, midPoint.y);
+      ctx.quadraticCurveTo(lastPoint.x, lastPoint.y, nextMid.x, nextMid.y);
+      ctx.stroke();
+      lastPoint = pt;
+      midPoint = nextMid;
+    });
+
+    function endStroke() {
+      if (!isDrawing) return;
+      isDrawing = false;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 1;
+      pushHistory();
+      isDirty = true;
+      setStatus("Unsaved changes");
+    }
+
+    els.drawCanvas.addEventListener("pointerup", endStroke);
+    els.drawCanvas.addEventListener("pointercancel", endStroke);
+
+    // Controls wiring
+    els.newNoteBtn.addEventListener("click", startNewNote);
+    els.saveNoteBtn.addEventListener("click", saveNote);
+    els.deleteNoteBtn.addEventListener("click", deleteActiveNote);
+    els.pinNoteBtn.addEventListener("click", () => {
+      setPinned(!isPinned);
+      isDirty = true;
+      setStatus("Unsaved changes");
+    });
+    els.refreshBtn.addEventListener("click", () => loadNotes().catch(console.error));
+    els.noteSearch.addEventListener("input", renderNotesList);
+    els.noteTitle.addEventListener("input", () => { isDirty = true; setStatus("Unsaved changes"); });
+    els.noteBody.addEventListener("input", () => { isDirty = true; setStatus("Unsaved changes"); });
+
+    document.querySelectorAll(".filter-pills [data-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeFilter = btn.dataset.filter;
+        document.querySelectorAll(".filter-pills [data-filter]").forEach((b) => b.classList.toggle("active", b === btn));
+        renderNotesList();
+      });
+    });
+
+    document.querySelectorAll(".color-dot").forEach((dot) => {
+      dot.addEventListener("click", () => {
+        setNoteColor(dot.dataset.color);
+        isDirty = true;
+        setStatus("Unsaved changes");
+      });
+    });
+
+    els.modeBoth.addEventListener("click", () => setMode("both"));
+    els.modeWrite.addEventListener("click", () => setMode("write"));
+    els.modeDraw.addEventListener("click", () => setMode("draw"));
+
+    document.querySelectorAll(".format-toolbar [data-cmd]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        els.noteBody.focus();
+        document.execCommand(btn.dataset.cmd, false, null);
+        isDirty = true;
+      });
+    });
+
+    document.querySelectorAll("[data-tool]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        tool = btn.dataset.tool;
+        document.querySelectorAll("[data-tool]").forEach((b) => b.classList.toggle("active", b === btn));
+      });
+    });
+
+    document.querySelectorAll("[data-swatch]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        strokeColor = btn.dataset.swatch;
+        els.customColor.value = strokeColor;
+        document.querySelectorAll("[data-swatch]").forEach((b) => b.classList.toggle("active", b === btn));
+      });
+    });
+
+    els.customColor.addEventListener("input", () => {
+      strokeColor = els.customColor.value;
+      document.querySelectorAll("[data-swatch]").forEach((b) => b.classList.remove("active"));
+    });
+
+    els.brushSize.addEventListener("input", () => {
+      strokeSize = Number(els.brushSize.value) || 4;
+      els.brushSizeValue.textContent = String(strokeSize);
+    });
+
+    els.paperSelect.addEventListener("change", () => {
+      setPaper(els.paperSelect.value);
+      isDirty = true;
+      setStatus("Unsaved changes");
+    });
+
+    els.undoBtn.addEventListener("click", () => {
+      if (historyIndex <= 0) return;
+      historyIndex -= 1;
+      ctx.putImageData(history[historyIndex], 0, 0);
+      updateHistoryButtons();
+      isDirty = true;
+      setStatus("Unsaved changes");
+    });
+
+    els.redoBtn.addEventListener("click", () => {
+      if (historyIndex >= history.length - 1) return;
+      historyIndex += 1;
+      ctx.putImageData(history[historyIndex], 0, 0);
+      updateHistoryButtons();
+      isDirty = true;
+      setStatus("Unsaved changes");
+    });
+
+    els.clearCanvasBtn.addEventListener("click", () => {
+      if (!hasInk || confirm("Clear the drawing canvas?")) clearCanvas();
+    });
+
+    els.downloadPngBtn.addEventListener("click", () => {
+      const out = document.createElement("canvas");
+      out.width = els.drawCanvas.width;
+      out.height = els.drawCanvas.height;
+      const octx = out.getContext("2d");
+      octx.fillStyle = els.paperSelect.value === "light" ? "#f8fafc" : "#0b1020";
+      octx.fillRect(0, 0, out.width, out.height);
+      octx.drawImage(els.drawCanvas, 0, 0);
+      const link = document.createElement("a");
+      link.download = `${(els.noteTitle.value.trim() || "note").replace(/[^a-z0-9-_]+/gi, "_")}.png`;
+      link.href = out.toDataURL("image/png");
+      link.click();
+    });
+
+    window.addEventListener("keydown", (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        saveNote();
+      }
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        location.replace("./index.html");
+        return;
+      }
+      currentUser = user;
+      const snap = await getDoc(doc(db, "users", user.uid));
+      if (!snap.exists()) {
+        location.replace("./index.html");
+        return;
+      }
+      currentProfile = { id: snap.id, ...snap.data() };
+      await loadNotes();
+      if (notes.length) openNote(notes[0].id);
+      else startNewNote();
+      showView("app");
+    });
+  </script>
+</body>
+</html>

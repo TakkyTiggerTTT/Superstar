@@ -472,7 +472,7 @@ function navItems(role) {
     ["student-report.html", "📈", "Student Reports", staff],
     ["class-report.html", "📋", "Class Reports", staff],
     ["leaderboard.html", "🏆", "Leaderboard", true],
-    ["savelists.html", "💾", "SaveList", true],
+    ["notes.html", "📓", "Notes", true],
     ["accounts.html", "🔑", "Student Accounts", staff],
     ["activity.html", "🧾", "Activity Log", management],
     ["student-access.html", "ID", "Student Access", management],
@@ -578,8 +578,8 @@ function startNotificationBadgeRefresh() {
 const NAV_GROUPS = [
   ["Home", ["dashboard.html"]],
   ["Reports", ["student-report.html", "class-report.html"]],
-  ["Learning", ["grades.html", "announcements.html", "events.html", "calendar.html", "attendance.html", "quiz.html"]],
-  ["Connect", ["messages.html", "notifications.html", "savelists.html"]],
+  ["Learning", ["grades.html", "announcements.html", "events.html", "calendar.html", "attendance.html", "quiz.html", "notes.html"]],
+  ["Connect", ["messages.html", "notifications.html"]],
   ["My School", ["profile.html", "leaderboard.html"]],
   ["Manage", ["accounts.html", "activity.html", "student-access.html", "owner.html"]]
 ];
