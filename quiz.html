@@ -383,6 +383,7 @@
     <section id="adminView" class="hidden">
       <div class="cards">
         <div class="card"><div class="label">Published quizzes</div><div class="value" id="quizCount">0</div></div>
+        <div class="card"><div class="label">Private quizzes</div><div class="value" id="privateQuizCount">0</div></div>
         <div class="card"><div class="label">Submitted attempts</div><div class="value" id="submittedCount">0</div></div>
         <div class="card"><div class="label">Graded attempts</div><div class="value" id="gradedCount">0</div></div>
         <div class="card"><div class="label">Open attempts</div><div class="value" id="openAttemptCount">0</div></div>
@@ -391,6 +392,7 @@
       <div class="tabbar">
         <button class="tab active" type="button" data-tab="createTab">Create Quiz</button>
         <button class="tab" type="button" data-tab="quizzesTab">Quizzes</button>
+        <button class="tab" type="button" data-tab="privateQuizzesTab">Private Quizzes</button>
         <button class="tab" type="button" data-tab="attemptsTab">Attempts</button>
         <button class="tab" type="button" data-tab="analyticsTab">Analytics</button>
       </div>
@@ -516,6 +518,18 @@
             </div>
           </div>
           <div class="list" id="adminQuizList"></div>
+        </section>
+      </section>
+
+      <section class="tabpage" id="privateQuizzesTab">
+        <section class="panel">
+          <div class="item-head">
+            <div>
+              <h2>Private quizzes</h2>
+              <p class="note">Hidden from students. Preview, edit, or release them to students when ready.</p>
+            </div>
+          </div>
+          <div class="list" id="privateQuizList"></div>
         </section>
       </section>
 
@@ -1235,7 +1249,11 @@
     }
 
     function renderAdmin() {
-      els.quizCount.textContent = String(data.quizzes.length);
+      const liveCount = data.quizzes.filter((q) => q.isPrivate !== true).length;
+      const privateCount = data.quizzes.filter((q) => q.isPrivate === true).length;
+      els.quizCount.textContent = String(liveCount);
+      const privateCountEl = document.getElementById("privateQuizCount");
+      if (privateCountEl) privateCountEl.textContent = String(privateCount);
       const submitted = data.attempts.filter((a) => a.status === "submitted").length;
       const graded = data.attempts.filter((a) => a.status === "graded").length;
       els.submittedCount.textContent = String(submitted);
@@ -1251,39 +1269,49 @@
       renderAnalytics();
     }
 
-    function renderAdminQuizzes() {
-      if (data.quizzes.length === 0) {
-        els.adminQuizList.innerHTML = `<div class="empty">No quizzes have been published yet.</div>`;
-        return;
-      }
-      els.adminQuizList.innerHTML = data.quizzes.map((quiz) => {
-        const curriculum = quiz.curriculumClassName || getClass(quiz.curriculumClassId)?.name || "";
-        const subject = getSubject(quiz.subjectId)?.name || quiz.subjectName || "Subject";
-        const category = getCategory(quiz.categoryId)?.name || quiz.categoryName || "Category";
-        const attempts = data.attempts.filter((attempt) => attempt.quizId === quiz.id);
-        return `
-          <article class="item">
-            <div class="item-head">
-              <div>
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <h3>${escapeHtml(quiz.title)}</h3>
-                  ${quiz.isPrivate === true ? `<span class="pill forced">🔒 Private</span>` : `<span class="pill graded">Live</span>`}
-                </div>
-                <div class="meta">${curriculum ? `${escapeHtml(curriculum)} · ` : ""}${escapeHtml(subject)} → ${escapeHtml(category)} · ${quiz.questionCount || (quiz.questions || []).length} questions · Quiz total ${quiz.totalPoints || pointsTotal(quiz)} points · Subcategory total ${escapeHtml(getCategory(quiz.categoryId)?.maxScore || "not set")} · ${attempts.length} attempts · ${quiz.allowRetakes === false ? "Retakes off" : "Retakes on"} · TTS ${quizAllowsTts(quiz) ? "on" : "off"}${quiz.timeLimitMinutes ? ` · Timer ${quiz.timeLimitMinutes} min` : ""}</div>
-                <div class="meta">Recipients: ${escapeHtml((quiz.recipientNames || []).join(", ") || "Selected students")}</div>
+    function renderQuizCard(quiz) {
+      const curriculum = quiz.curriculumClassName || getClass(quiz.curriculumClassId)?.name || "";
+      const subject = getSubject(quiz.subjectId)?.name || quiz.subjectName || "Subject";
+      const category = getCategory(quiz.categoryId)?.name || quiz.categoryName || "Category";
+      const attempts = data.attempts.filter((attempt) => attempt.quizId === quiz.id);
+      return `
+        <article class="item">
+          <div class="item-head">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h3>${escapeHtml(quiz.title)}</h3>
+                ${quiz.isPrivate === true ? `<span class="pill forced">🔒 Private</span>` : `<span class="pill graded">Live</span>`}
               </div>
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <button class="button secondary" data-preview-quiz="${escapeHtml(quiz.id)}" type="button">👁 Preview</button>
-                ${quiz.isPrivate === true
-                  ? `<button class="button secondary" data-edit-quiz="${escapeHtml(quiz.id)}" type="button">✏️ Edit</button>
-                     <button class="button accent" data-toggle-quiz-visibility="${escapeHtml(quiz.id)}" type="button">Release to students</button>`
-                  : `<button class="button secondary" data-toggle-quiz-visibility="${escapeHtml(quiz.id)}" type="button">Make private</button>`}
-                <button class="button danger" data-delete-quiz="${escapeHtml(quiz.id)}" type="button">Delete</button>
-              </div>
+              <div class="meta">${curriculum ? `${escapeHtml(curriculum)} · ` : ""}${escapeHtml(subject)} → ${escapeHtml(category)} · ${quiz.questionCount || (quiz.questions || []).length} questions · Quiz total ${quiz.totalPoints || pointsTotal(quiz)} points · Subcategory total ${escapeHtml(getCategory(quiz.categoryId)?.maxScore || "not set")} · ${attempts.length} attempts · ${quiz.allowRetakes === false ? "Retakes off" : "Retakes on"} · TTS ${quizAllowsTts(quiz) ? "on" : "off"}${quiz.timeLimitMinutes ? ` · Timer ${quiz.timeLimitMinutes} min` : ""}</div>
+              <div class="meta">Recipients: ${escapeHtml((quiz.recipientNames || []).join(", ") || "Selected students")}</div>
             </div>
-          </article>
-        `;
-      }).join("");
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button class="button secondary" data-preview-quiz="${escapeHtml(quiz.id)}" type="button">👁 Preview</button>
+              ${quiz.isPrivate === true
+                ? `<button class="button secondary" data-edit-quiz="${escapeHtml(quiz.id)}" type="button">✏️ Edit</button>
+                   <button class="button accent" data-toggle-quiz-visibility="${escapeHtml(quiz.id)}" type="button">Release to students</button>`
+                : `<button class="button secondary" data-toggle-quiz-visibility="${escapeHtml(quiz.id)}" type="button">Make private</button>`}
+              <button class="button danger" data-delete-quiz="${escapeHtml(quiz.id)}" type="button">Delete</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderAdminQuizzes() {
+      const liveQuizzes = data.quizzes.filter((q) => q.isPrivate !== true);
+      const privateQuizzes = data.quizzes.filter((q) => q.isPrivate === true);
+
+      els.adminQuizList.innerHTML = liveQuizzes.length
+        ? liveQuizzes.map(renderQuizCard).join("")
+        : `<div class="empty">No published quizzes yet.</div>`;
+
+      const privateList = document.getElementById("privateQuizList");
+      if (privateList) {
+        privateList.innerHTML = privateQuizzes.length
+          ? privateQuizzes.map(renderQuizCard).join("")
+          : `<div class="empty">No private quizzes yet.</div>`;
+      }
     }
 
     function statusLabel(status) {
@@ -2560,7 +2588,7 @@
     });
     document.getElementById("cancelEditQuizButton")?.addEventListener("click", cancelEditQuiz);
     els.refreshButton.addEventListener("click", loadEverything);
-    els.adminQuizList.addEventListener("click", (event) => {
+    const handleQuizListClick = (event) => {
       const previewId = event.target.dataset.previewQuiz;
       if (previewId) {
         const quiz = data.quizzes.find((item) => item.id === previewId);
@@ -2591,7 +2619,9 @@
       }
       const id = event.target.dataset.deleteQuiz;
       if (id) deleteQuiz(id);
-    });
+    };
+    els.adminQuizList.addEventListener("click", handleQuizListClick);
+    document.getElementById("privateQuizList")?.addEventListener("click", handleQuizListClick);
     els.attemptTable.addEventListener("click", (event) => {
       const gradeId = event.target.dataset.gradeAttempt;
       const forceId = event.target.dataset.forceRetake;
