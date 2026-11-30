@@ -316,6 +316,11 @@
           <input id="dateInput" type="date">
         </div>
 
+        <div class="field">
+          <label for="timeSlotSelect">Time slot (ICT)</label>
+          <select id="timeSlotSelect"></select>
+        </div>
+
         <div class="time-range-grid">
           <div class="field">
             <label for="startTimeInput">Start time (ICT)</label>
@@ -616,6 +621,18 @@
 
     function renderTimeSlots() {
       const activeKey = currentSlot().slotKey;
+      const select = $("timeSlotSelect");
+      if (select) {
+        select.innerHTML =
+          timeSlots
+            .map((slot) => {
+              const [start, end] = slot.split("-");
+              return `<option value="${esc(slot)}">${esc(start)} - ${esc(end)} ICT</option>`;
+            })
+            .join("") + '<option value="__custom__">Custom time…</option>';
+        select.value = timeSlots.includes(activeKey) ? activeKey : "__custom__";
+      }
+
       const bar = $("timeSlotsBar");
       if (!bar) return;
       if (!timeSlots.length) {
@@ -1348,14 +1365,34 @@
     timeSlots = readLocalSlots();
     const initialStart = ictNowTime();
     $("dateInput").value = ictToday();
-    $("startTimeInput").value = initialStart;
-    $("endTimeInput").value = addMinutes(initialStart, 50);
+    if (timeSlots.length > 0) {
+      const [firstStart, firstEnd] = timeSlots[0].split("-");
+      $("startTimeInput").value = firstStart;
+      $("endTimeInput").value = firstEnd;
+    } else {
+      $("startTimeInput").value = initialStart;
+      $("endTimeInput").value = addMinutes(initialStart, 50);
+    }
 
     $("refreshBtn").addEventListener("click", () => location.reload());
     $("loadClassBtn").addEventListener("click", renderClass);
     $("clearAttendanceBtn").addEventListener("click", clearAllAttendanceData);
     $("saveOwnerAttendanceWeightBtn")?.addEventListener("click", saveOwnerAttendanceWeight);
     $("saveTimeSlotBtn")?.addEventListener("click", saveCurrentTimeSlot);
+    $("timeSlotSelect")?.addEventListener("change", () => {
+      const val = $("timeSlotSelect").value;
+      if (val === "__custom__") {
+        $("startTimeInput")?.focus();
+        return;
+      }
+      const [start, end] = val.split("-");
+      if (start && end) {
+        $("startTimeInput").value = start;
+        $("endTimeInput").value = end;
+        renderTimeSlots();
+        renderClass();
+      }
+    });
     $("dateInput").addEventListener("change", renderClass);
     $("startTimeInput").addEventListener("change", renderClass);
     $("endTimeInput").addEventListener("change", renderClass);
