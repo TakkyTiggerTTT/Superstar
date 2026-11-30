@@ -38,7 +38,7 @@
     .hidden { display: none !important; }
 
     main {
-      width: min(1180px, 100%);
+      width: min(1360px, 100%);
       margin: 0 auto;
       padding: 48px 24px 100px;
     }
@@ -183,6 +183,79 @@
       border-radius: 999px;
       font-size: .85rem;
       font-weight: 850;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,.07);
+    }
+    #createTab .grid { grid-template-columns: minmax(340px, .72fr) minmax(0, 1.28fr); }
+    .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .settings-group {
+      display: grid;
+      gap: 10px;
+      margin: 14px 0;
+      padding: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 14px;
+      background: rgba(255,255,255,.035);
+    }
+    .q-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(145,170,255,.18);
+      color: #c6d1ff;
+      font-weight: 900;
+      font-size: .86rem;
+    }
+    .type-pills {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: rgba(255,255,255,.04);
+    }
+    .type-pill {
+      padding: 6px 10px;
+      border: 0;
+      border-radius: 7px;
+      color: var(--muted);
+      background: transparent;
+      font-size: .82rem;
+      font-weight: 800;
+    }
+    .type-pill.active { color: var(--accent-text); background: var(--accent); }
+    .q-pts-wrap { display: inline-flex; align-items: center; gap: 6px; font-size: .86rem; font-weight: 800; color: var(--muted); }
+    .q-pts-wrap input { width: 78px; padding: 7px 10px; min-height: 36px; text-align: center; }
+    .q-icon-btn { min-width: 36px; min-height: 36px; padding: 6px 9px; border-radius: 9px; font-size: .88rem; }
+    .choice-letter {
+      display: inline-grid;
+      place-items: center;
+      flex: 0 0 auto;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: rgba(255,255,255,.09);
+      color: #dce4f7;
+      font-weight: 900;
+      font-size: .85rem;
+    }
+    .quick-add-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 14px 0 16px;
+      padding: 12px;
+      border: 1px dashed rgba(255,255,255,.18);
+      border-radius: 14px;
+      background: rgba(255,255,255,.03);
+    }
+    .q-image-toggle { padding: 7px 12px; min-height: 36px; font-size: .84rem; }
+    .q-image-box { margin-top: 8px; }
+    @media (max-width: 980px) {
+      #createTab .grid, .two-col { grid-template-columns: 1fr; }
+    }
       white-space: nowrap;
     }
     .pill.open { color: #07140d; background: var(--success); }
@@ -303,40 +376,41 @@
                 <select id="quizGrade" required></select>
                 <p class="note">Choose a grade to browse its subjects and subcategories. Select the quiz recipients separately below.</p>
               </div>
-              <div class="field">
-                <label for="quizSubject">Subject</label>
-                <select id="quizSubject" required></select>
-              </div>
-              <div class="field">
-                <label for="quizCategory">Subcategory</label>
-                <select id="quizCategory" required></select>
+              <div class="two-col">
+                <div class="field">
+                  <label for="quizSubject">Subject</label>
+                  <select id="quizSubject" required></select>
+                </div>
+                <div class="field">
+                  <label for="quizCategory">Subcategory</label>
+                  <select id="quizCategory" required></select>
+                </div>
               </div>
               <div class="answer-box">
                 <strong>Subcategory total:</strong>
                 <span id="categoryPointInfo">Select a subcategory to see its total points.</span>
               </div>
-              <div class="field">
-                <label for="quizInstructions">Instructions</label>
-                <textarea id="quizInstructions" maxlength="1200" placeholder="Students will see this before starting."></textarea>
-              </div>
-              <div class="field">
-                <label class="check-item">
-                  <input id="allowRetakes" type="checkbox" checked>
-                  <span>Allow students to retake this quiz</span>
-                </label>
-                <p class="note">If enabled, students can submit this quiz again. Each retake is saved as a new attempt.</p>
-              </div>
-              <div class="field">
-                <label class="check-item">
-                  <input id="allowTts" type="checkbox" checked>
-                  <span>Allow students to use text-to-speech on this quiz</span>
-                </label>
-                <p class="note">Existing quizzes without this setting will continue to allow text-to-speech.</p>
-              </div>
-              <div class="field">
-                <label for="timeLimitMinutes">Quiz timer</label>
-                <input id="timeLimitMinutes" type="number" min="0" max="240" step="1" value="0" placeholder="0 = no timer">
-                <p class="note">Enter minutes. Use 0 for no timer. When time ends, the quiz submits automatically.</p>
+              <div class="settings-group">
+                <div class="field" style="margin-bottom:0">
+                  <label for="quizInstructions">Instructions</label>
+                  <textarea id="quizInstructions" maxlength="1200" style="min-height:74px" placeholder="Students will see this before starting."></textarea>
+                </div>
+                <div class="field" style="margin-bottom:0">
+                  <label class="check-item">
+                    <input id="allowRetakes" type="checkbox" checked>
+                    <span>Allow students to retake this quiz</span>
+                  </label>
+                </div>
+                <div class="field" style="margin-bottom:0">
+                  <label class="check-item">
+                    <input id="allowTts" type="checkbox" checked>
+                    <span>Allow text-to-speech on this quiz</span>
+                  </label>
+                </div>
+                <div class="field" style="margin-bottom:0">
+                  <label for="timeLimitMinutes">Quiz timer (minutes, 0 = no timer)</label>
+                  <input id="timeLimitMinutes" type="number" min="0" max="240" step="1" value="0" placeholder="0 = no timer">
+                </div>
               </div>
 
               <div class="field">
@@ -355,11 +429,19 @@
             <div class="item-head">
               <div>
                 <h2>Questions</h2>
-                <p class="note">Each question can be written answer, multiple choice, or true/false. There is no stored correct answer. After a student submits, admins mark correct/wrong and choose how many points the student earns.</p>
+                <p class="note">Pick a type, write your question, and set points. You grade submitted answers manually later.</p>
               </div>
-              <button class="button secondary" id="addQuestionButton" type="button">+ Add question</button>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <span class="pill" id="questionSummaryPill">1 question · 1 pt</span>
+                <button class="button secondary" id="addQuestionButton" type="button">+ Add question</button>
+              </div>
             </div>
             <div id="questionBuilder"></div>
+            <div class="quick-add-bar">
+              <button class="button secondary" type="button" data-quick-add="text">✍️ + Written</button>
+              <button class="button secondary" type="button" data-quick-add="choice">🔘 + Multiple Choice</button>
+              <button class="button secondary" type="button" data-quick-add="truefalse">✓✗ + True / False</button>
+            </div>
             <button class="button accent full" id="publishQuizButton" type="button">Publish quiz</button>
           </section>
         </div>
@@ -701,9 +783,14 @@
     }
 
     function updateCategoryPointInfo() {
+      const quizTotal = currentQuestionTotalFromDom();
+      const summaryPill = document.getElementById("questionSummaryPill");
+      if (summaryPill) {
+        const totalText = quizTotal.toFixed(1).replace(/\.0$/, "");
+        summaryPill.textContent = `${questions.length} question${questions.length === 1 ? "" : "s"} · ${totalText} pt${quizTotal === 1 ? "" : "s"}`;
+      }
       if (!els.categoryPointInfo) return;
       const category = getCategory(els.quizCategory.value);
-      const quizTotal = currentQuestionTotalFromDom();
       if (!category) {
         els.categoryPointInfo.textContent = `Select a subcategory to see its total points. Current quiz total: ${quizTotal.toFixed(1).replace(/\.0$/, "")} points.`;
         return;
@@ -711,6 +798,8 @@
       const maxScore = Number(category.maxScore || category.points || 0);
       els.categoryPointInfo.textContent = `This subcategory total is ${Number.isFinite(maxScore) && maxScore > 0 ? maxScore.toFixed(1).replace(/\.0$/, "") : "not set"} points. Current quiz question total: ${quizTotal.toFixed(1).replace(/\.0$/, "")} points.`;
     }
+
+    const expandedImageQuestions = new Set();
 
     function renderQuestionBuilder() {
       if (questions.length === 0) {
@@ -722,63 +811,66 @@
         const options = type === "choice"
           ? [...(Array.isArray(question.options) ? question.options : []), "", ""].slice(0, Math.max(2, (question.options || []).length))
           : [];
+        const showImage = Boolean(question.imageUrl) || expandedImageQuestions.has(question.id);
+
         const optionBuilder = type === "choice" ? `
-          <div class="field">
+          <div class="field" style="margin-top:10px">
             <label>Answer choices</label>
-            <div data-options-for="${escapeHtml(question.id)}">
+            <div data-options-for="${escapeHtml(question.id)}" style="display:grid;gap:8px">
               ${options.map((option, optionIndex) => `
                 <div class="option-row">
-                  <input data-question-option="${escapeHtml(question.id)}" data-option-index="${optionIndex}" type="text" maxlength="180" value="${escapeHtml(option)}" placeholder="Choice ${optionIndex + 1}">
-                  <button class="button danger" type="button" data-remove-option-question="${escapeHtml(question.id)}" data-remove-option-index="${optionIndex}">Remove</button>
+                  <span class="choice-letter">${String.fromCharCode(65 + (optionIndex % 26))}</span>
+                  <input data-question-option="${escapeHtml(question.id)}" data-option-index="${optionIndex}" type="text" maxlength="180" value="${escapeHtml(option)}" placeholder="Choice ${String.fromCharCode(65 + (optionIndex % 26))}">
+                  <button class="button danger q-icon-btn" type="button" title="Remove choice" aria-label="Remove choice" data-remove-option-question="${escapeHtml(question.id)}" data-remove-option-index="${optionIndex}">×</button>
                 </div>
               `).join("")}
             </div>
-            <button class="button secondary" type="button" data-add-option="${escapeHtml(question.id)}">+ Add choice</button>
-            <p class="note">No correct answer is saved. The admin grades the selected choice manually after submission.</p>
+            <div style="margin-top:8px">
+              <button class="button secondary q-image-toggle" type="button" data-add-option="${escapeHtml(question.id)}">+ Add choice</button>
+            </div>
           </div>
         ` : type === "truefalse" ? `
-          <div class="field">
-            <label>Answer choices</label>
+          <div class="field" style="margin-top:10px">
             <div class="choice-preview">
               <label><input type="radio" disabled> <span>True</span></label>
               <label><input type="radio" disabled> <span>False</span></label>
             </div>
-            <p class="note">Students choose True or False. No correct answer is saved; the admin grades it manually after submission.</p>
           </div>
         ` : "";
 
         return `
           <div class="question-card" data-question-id="${escapeHtml(question.id)}">
             <div class="question-head">
-              <strong>Question ${index + 1}</strong>
-              <div class="question-actions">
-                <button class="button secondary" type="button" data-move-question-up="${escapeHtml(question.id)}">↑</button>
-                <button class="button secondary" type="button" data-move-question-down="${escapeHtml(question.id)}">↓</button>
-                <button class="button secondary" type="button" data-duplicate-question="${escapeHtml(question.id)}">Duplicate</button>
-                <button class="button danger remove-question" type="button" data-remove-question="${escapeHtml(question.id)}">Remove</button>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span class="q-badge">Q${index + 1}</span>
+                <input type="hidden" data-question-type="${escapeHtml(question.id)}" value="${escapeHtml(type)}">
+                <div class="type-pills" role="group" aria-label="Question type">
+                  <button class="type-pill${type === "text" ? " active" : ""}" type="button" data-set-type="${escapeHtml(question.id)}" data-type-value="text">✍️ Written</button>
+                  <button class="type-pill${type === "choice" ? " active" : ""}" type="button" data-set-type="${escapeHtml(question.id)}" data-type-value="choice">🔘 Choice</button>
+                  <button class="type-pill${type === "truefalse" ? " active" : ""}" type="button" data-set-type="${escapeHtml(question.id)}" data-type-value="truefalse">✓✗ True/False</button>
+                </div>
+              </div>
+              <div class="question-actions" style="align-items:center">
+                <label class="q-pts-wrap">
+                  <span>Pts</span>
+                  <input data-question-points="${escapeHtml(question.id)}" type="number" min="0.5" max="100" step="0.5" value="${escapeHtml(question.points)}" required aria-label="Points">
+                </label>
+                <button class="button secondary q-icon-btn" type="button" title="Move up" aria-label="Move up" data-move-question-up="${escapeHtml(question.id)}">↑</button>
+                <button class="button secondary q-icon-btn" type="button" title="Move down" aria-label="Move down" data-move-question-down="${escapeHtml(question.id)}">↓</button>
+                <button class="button secondary q-icon-btn" type="button" title="Duplicate question" aria-label="Duplicate question" data-duplicate-question="${escapeHtml(question.id)}">⧉</button>
+                <button class="button danger q-icon-btn remove-question" type="button" title="Remove question" aria-label="Remove question" data-remove-question="${escapeHtml(question.id)}">✕</button>
               </div>
             </div>
-            <div class="field">
-              <label>Question type</label>
-              <select data-question-type="${escapeHtml(question.id)}">
-                <option value="text" ${type === "text" ? "selected" : ""}>Written answer</option>
-                <option value="choice" ${type === "choice" ? "selected" : ""}>Multiple choice</option>
-                <option value="truefalse" ${type === "truefalse" ? "selected" : ""}>True / False</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>Question text</label>
-              <textarea data-question-text="${escapeHtml(question.id)}" maxlength="1200" required>${escapeHtml(question.text)}</textarea>
-            </div>
-            <div class="field">
-              <label>Points</label>
-              <input data-question-points="${escapeHtml(question.id)}" type="number" min="0.5" max="100" step="0.5" value="${escapeHtml(question.points)}" required>
-            </div>
-            <div class="field">
-              <label>Question image URL (optional)</label>
-              <input data-question-image="${escapeHtml(question.id)}" type="url" maxlength="800" value="${escapeHtml(question.imageUrl || "")}" placeholder="https://example.com/image.png">
+            <div class="field" style="margin-bottom:8px">
+              <textarea data-question-text="${escapeHtml(question.id)}" maxlength="1200" rows="2" style="min-height:76px" placeholder="Write your question here…" required>${escapeHtml(question.text)}</textarea>
             </div>
             ${optionBuilder}
+            <div style="margin-top:8px">
+              <button class="button secondary q-image-toggle" type="button" data-toggle-image="${escapeHtml(question.id)}">${showImage ? "Hide image URL" : "🖼️ Add image URL"}</button>
+              <div class="q-image-box${showImage ? "" : " hidden"}">
+                <input data-question-image="${escapeHtml(question.id)}" type="url" maxlength="800" value="${escapeHtml(question.imageUrl || "")}" placeholder="https://example.com/image.png">
+              </div>
+            </div>
           </div>
         `;
       }).join("");
@@ -1768,24 +1860,66 @@
     els.quizGrade.addEventListener("change", syncQuizSelects);
     els.quizSubject.addEventListener("change", syncQuizSelects);
     els.quizCategory.addEventListener("change", updateCategoryPointInfo);
-    els.addQuestionButton.addEventListener("click", () => {
+    function addQuestionOfType(type = "text") {
       collectQuestionsFromDom();
-      questions.push({ id: uid(), text: "", points: 1, type: "text", options: [] });
+      const newId = uid();
+      questions.push({
+        id: newId,
+        text: "",
+        points: 1,
+        type: normalizeQuestionType(type),
+        options: type === "choice" ? ["", ""] : []
+      });
       renderQuestionBuilder();
       scheduleQuizBuilderDraftSave();
+      const textarea = document.querySelector(`[data-question-text="${CSS.escape(newId)}"]`);
+      if (textarea) {
+        textarea.scrollIntoView({ behavior: "smooth", block: "center" });
+        textarea.focus();
+      }
+    }
+
+    els.addQuestionButton.addEventListener("click", () => addQuestionOfType("text"));
+    document.querySelectorAll("[data-quick-add]").forEach((btn) => {
+      btn.addEventListener("click", () => addQuestionOfType(btn.dataset.quickAdd));
     });
     els.questionBuilder.addEventListener("click", (event) => {
-      const removeId = event.target.dataset.removeQuestion;
-      const duplicateId = event.target.dataset.duplicateQuestion;
-      const moveUpId = event.target.dataset.moveQuestionUp;
-      const moveDownId = event.target.dataset.moveQuestionDown;
-      const addOptionId = event.target.dataset.addOption;
-      const removeOptionQuestion = event.target.dataset.removeOptionQuestion;
-      const removeOptionIndex = event.target.dataset.removeOptionIndex;
+      const targetBtn = event.target.closest("button");
+      if (!targetBtn) return;
+      const removeId = targetBtn.dataset.removeQuestion;
+      const duplicateId = targetBtn.dataset.duplicateQuestion;
+      const moveUpId = targetBtn.dataset.moveQuestionUp;
+      const moveDownId = targetBtn.dataset.moveQuestionDown;
+      const addOptionId = targetBtn.dataset.addOption;
+      const removeOptionQuestion = targetBtn.dataset.removeOptionQuestion;
+      const removeOptionIndex = targetBtn.dataset.removeOptionIndex;
+      const setTypeId = targetBtn.dataset.setType;
+      const setTypeValue = targetBtn.dataset.typeValue;
+      const toggleImageId = targetBtn.dataset.toggleImage;
 
-      if (!removeId && !duplicateId && !moveUpId && !moveDownId && !addOptionId && !removeOptionQuestion) return;
+      if (!removeId && !duplicateId && !moveUpId && !moveDownId && !addOptionId && !removeOptionQuestion && !setTypeId && !toggleImageId) return;
 
       collectQuestionsFromDom();
+
+      if (setTypeId && setTypeValue) {
+        questions = questions.map((question) => {
+          if (question.id !== setTypeId) return question;
+          const nextType = normalizeQuestionType(setTypeValue);
+          return {
+            ...question,
+            type: nextType,
+            options: nextType === "choice" ? (question.options?.length >= 2 ? question.options : ["", ""]) : []
+          };
+        });
+      }
+
+      if (toggleImageId) {
+        if (expandedImageQuestions.has(toggleImageId)) {
+          expandedImageQuestions.delete(toggleImageId);
+        } else {
+          expandedImageQuestions.add(toggleImageId);
+        }
+      }
 
       if (removeId) {
         questions = questions.filter((question) => question.id !== removeId);
@@ -1828,6 +1962,18 @@
 
       renderQuestionBuilder();
       scheduleQuizBuilderDraftSave();
+    });
+    els.questionBuilder.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && event.target.matches("[data-question-option]")) {
+        event.preventDefault();
+        const qId = event.target.dataset.questionOption;
+        collectQuestionsFromDom();
+        questions = questions.map((q) => q.id === qId ? { ...q, type: "choice", options: [...(q.options || []), ""] } : q);
+        renderQuestionBuilder();
+        scheduleQuizBuilderDraftSave();
+        const inputs = document.querySelectorAll(`[data-question-option="${CSS.escape(qId)}"]`);
+        inputs[inputs.length - 1]?.focus();
+      }
     });
     els.questionBuilder.addEventListener("change", (event) => {
       if (event.target.matches("[data-question-type]")) {
