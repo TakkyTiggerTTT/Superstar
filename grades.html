@@ -882,6 +882,42 @@
   box-shadow: 0 12px 32px rgba(255, 210, 60, 0.22) !important;
 }
 
+    .connect-links-builder {
+      display: grid;
+      gap: 8px;
+    }
+    .connect-link-row {
+      display: grid;
+      grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr) auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .connect-links-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .connect-link-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(145,170,255,.35);
+      background: rgba(145,170,255,.12);
+      color: #cbd6ff;
+      font-size: .78rem;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .connect-link-pill:hover {
+      background: rgba(145,170,255,.22);
+      color: #ffffff;
+    }
+    @media (max-width: 640px) {
+      .connect-link-row { grid-template-columns: 1fr; }
+    }
   </style>
   <link rel="stylesheet" href="./school-shell.css">
   <script type="module" src="./school-shell.js"></script>
@@ -1176,7 +1212,14 @@
                   </section>
                 </div>
 
-                <button class="button admin-button full-button" type="submit">Add Grade Item</button>
+                <div class="field">
+                  <label>Connect links (optional — presentations, research articles, etc.)</label>
+                  <div class="connect-links-builder" id="categoryLinksBuilder"></div>
+                  <button class="button secondary-button" id="addCategoryLinkButton" type="button" style="width:fit-content;margin-top:6px;">+ Add link</button>
+                </div>
+
+                <button class="button admin-button full-button" id="categorySubmitButton" type="submit">Add Grade Item</button>
+                <button class="button secondary-button full-button hidden" id="cancelCategoryEditButton" type="button" style="margin-top:8px;">Cancel edit</button>
                 <div class="form-message" id="categoryFormMessage" aria-live="polite"></div>
               </form>
 
@@ -1510,6 +1553,8 @@ let currentProfile = null;
 let authReady = false;
 let data = emptyData();
 let studentCreationInProgress = false;
+let editingCategoryId = null;
+let categoryLinksDraft = [];
 
 const elements = {
   homeView: document.getElementById("homeView"),
@@ -2914,6 +2959,130 @@ function renderSubjects() {
     .join("");
 }
 
+function normalizeSafeUrl(raw) {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return "";
+  const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+    return parsed.href;
+  } catch {
+    return "";
+  }
+}
+
+function normalizeCategoryLinks(rawLinks) {
+  if (!Array.isArray(rawLinks)) return [];
+  const clean = [];
+  for (const item of rawLinks) {
+    const url = normalizeSafeUrl(item?.url);
+    if (!url) continue;
+    let label = String(item?.label || "").trim();
+    if (!label) {
+      try {
+        label = new URL(url).hostname.replace(/^www\./, "");
+      } catch {
+        label = "Open link";
+      }
+    }
+    clean.push({ label: label.slice(0, 80), url });
+  }
+  return clean;
+}
+
+function renderCategoryLinkPills(links) {
+  const safe = normalizeCategoryLinks(links);
+  if (!safe.length) return "";
+  return `
+    <div class="connect-links-pills">
+      ${safe.map((link) => `
+        <a class="connect-link-pill" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">🔗 ${escapeHtml(link.label)}</a>
+      `).join("")}
+    </div>
+  `;
+}
+
+function renderCategoryLinksBuilder() {
+  const container = document.getElementById("categoryLinksBuilder");
+  if (!container) return;
+  if (!categoryLinksDraft.length) {
+    container.innerHTML = "";
+    return;
+  }
+  container.innerHTML = categoryLinksDraft.map((link, index) => `
+    <div class="connect-link-row" data-link-index="${index}">
+      <input type="text" maxlength="80" placeholder="Label (e.g. Slides, Article)" value="${escapeHtml(link.label || "")}" data-link-label="${index}">
+      <input type="text" maxlength="500" placeholder="https://..." value="${escapeHtml(link.url || "")}" data-link-url="${index}">
+      <button class="mini-button" type="button" data-remove-link="${index}" aria-label="Remove link">×</button>
+    </div>
+  `).join("");
+}
+
+function collectCategoryLinksFromDom() {
+  const container = document.getElementById("categoryLinksBuilder");
+  if (!container) return { links: [], error: "" };
+  const rows = [...container.querySelectorAll(".connect-link-row")];
+  const links = [];
+  for (const row of rows) {
+    const label = row.querySelector("[data-link-label]")?.value.trim() || "";
+    const rawUrl = row.querySelector("[data-link-url]")?.value.trim() || "";
+    if (!rawUrl && !label) continue;
+    const safeUrl = normalizeSafeUrl(rawUrl);
+    if (!safeUrl) {
+      return { links: [], error: `Invalid link URL: "${rawUrl || label}". Use a valid http(s) link.` };
+    }
+    let finalLabel = label;
+    if (!finalLabel) {
+      try { finalLabel = new URL(safeUrl).hostname.replace(/^www\./, ""); } catch { finalLabel = "Open link"; }
+    }
+    links.push({ label: finalLabel.slice(0, 80), url: safeUrl });
+  }
+  return { links, error: "" };
+}
+
+function startEditCategory(categoryId) {
+  const item = getCategory(categoryId);
+  if (!item) return;
+  editingCategoryId = item.id;
+  elements.categorySubject.value = item.subjectId || "";
+  elements.categoryName.value = item.name || "";
+  elements.categoryMaxScore.value = String(item.maxScore || 100);
+  elements.categoryVisibilityMode.value = item.visibilityMode || "inherit";
+  elements.categoryAudiencePickers.classList.toggle("hidden", elements.categoryVisibilityMode.value !== "selected");
+  const classIds = new Set(normalizeIdArray(item.classIds));
+  const studentIds = new Set(normalizeIdArray(item.studentIds));
+  elements.categoryClassList.querySelectorAll("input[type='checkbox']").forEach((cb) => {
+    cb.checked = classIds.has(cb.value);
+  });
+  elements.categoryStudentList.querySelectorAll("input[type='checkbox']").forEach((cb) => {
+    cb.checked = studentIds.has(cb.value);
+  });
+  categoryLinksDraft = normalizeCategoryLinks(item.links);
+  renderCategoryLinksBuilder();
+  const submitBtn = document.getElementById("categorySubmitButton");
+  const cancelBtn = document.getElementById("cancelCategoryEditButton");
+  if (submitBtn) submitBtn.textContent = "Save Grade Item";
+  if (cancelBtn) cancelBtn.classList.remove("hidden");
+  elements.categoryFormMessage.textContent = "";
+  elements.categoryForm.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function cancelCategoryEdit() {
+  editingCategoryId = null;
+  elements.categoryForm.reset();
+  elements.categoryMaxScore.value = "100";
+  elements.categoryVisibilityMode.value = "inherit";
+  elements.categoryAudiencePickers.classList.add("hidden");
+  categoryLinksDraft = [];
+  renderCategoryLinksBuilder();
+  const submitBtn = document.getElementById("categorySubmitButton");
+  const cancelBtn = document.getElementById("cancelCategoryEditButton");
+  if (submitBtn) submitBtn.textContent = "Add Grade Item";
+  if (cancelBtn) cancelBtn.classList.add("hidden");
+  elements.categoryFormMessage.textContent = "";
+}
+
 function renderCategories() {
   if (data.categories.length === 0) {
     elements.categoryList.innerHTML = '<div class="empty-box">No grade items added.</div>';
@@ -2933,10 +3102,16 @@ function renderCategories() {
               Maximum score: ${escapeHtml(item.maxScore)} ·
               ${escapeHtml(audienceDescription(item, "inherit"))}
             </small>
+            ${renderCategoryLinkPills(item.links)}
           </div>
-          <button class="mini-button" type="button" data-delete-category="${item.id}">
-            Remove
-          </button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="mini-button" type="button" data-edit-category="${item.id}">
+              Edit
+            </button>
+            <button class="mini-button" type="button" data-delete-category="${item.id}">
+              Remove
+            </button>
+          </div>
         </div>
       `
     )
@@ -3075,7 +3250,10 @@ function renderStudentDashboard(studentId) {
 
           return `
             <tr>
-              <td>${escapeHtml(category.name)}</td>
+              <td>
+                ${escapeHtml(category.name)}
+                ${renderCategoryLinkPills(category.links)}
+              </td>
               <td>
                 <span class="status-pill ${isDone ? "status-done" : "status-not-done"}">
                   ${isDone ? "Done" : "Not done"}
@@ -3366,27 +3544,80 @@ elements.categoryForm.addEventListener("submit", async (event) => {
     return;
   }
 
+  const { links, error: linksError } = collectCategoryLinksFromDom();
+  if (linksError) {
+    elements.categoryFormMessage.textContent = linksError;
+    return;
+  }
+
   try {
-    await addDoc(collection(db, "categories"), {
-      subjectId,
-      name,
-      maxScore,
-      visibilityMode,
-      classIds: audience.classIds,
-      studentIds: audience.studentIds,
-      createdAt: serverTimestamp()
-    });
-    elements.categoryName.value = "";
-    elements.categoryMaxScore.value = "100";
-    elements.categoryVisibilityMode.value = "inherit";
-    window.DonutDrafts?.clear(elements.categoryForm);
-    elements.categoryFormMessage.className = "form-message success-text";
-    elements.categoryFormMessage.textContent = "Grade item added.";
+    if (editingCategoryId) {
+      await setDoc(doc(db, "categories", editingCategoryId), {
+        subjectId,
+        name,
+        maxScore,
+        visibilityMode,
+        classIds: audience.classIds,
+        studentIds: audience.studentIds,
+        links,
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+      cancelCategoryEdit();
+      elements.categoryFormMessage.className = "form-message success-text";
+      elements.categoryFormMessage.textContent = "Grade item updated.";
+    } else {
+      await addDoc(collection(db, "categories"), {
+        subjectId,
+        name,
+        maxScore,
+        visibilityMode,
+        classIds: audience.classIds,
+        studentIds: audience.studentIds,
+        links,
+        createdAt: serverTimestamp()
+      });
+      elements.categoryName.value = "";
+      elements.categoryMaxScore.value = "100";
+      elements.categoryVisibilityMode.value = "inherit";
+      categoryLinksDraft = [];
+      renderCategoryLinksBuilder();
+      window.DonutDrafts?.clear(elements.categoryForm);
+      elements.categoryFormMessage.className = "form-message success-text";
+      elements.categoryFormMessage.textContent = "Grade item added.";
+    }
     await loadAdminData();
   } catch (error) {
     elements.categoryFormMessage.textContent = errorMessage(error);
   }
 });
+
+document.getElementById("addCategoryLinkButton")?.addEventListener("click", () => {
+  categoryLinksDraft.push({ label: "", url: "" });
+  renderCategoryLinksBuilder();
+  const inputs = document.querySelectorAll("#categoryLinksBuilder [data-link-label]");
+  inputs[inputs.length - 1]?.focus();
+});
+
+document.getElementById("categoryLinksBuilder")?.addEventListener("input", (event) => {
+  const labelIdx = event.target.dataset.linkLabel;
+  const urlIdx = event.target.dataset.linkUrl;
+  if (labelIdx !== undefined && categoryLinksDraft[Number(labelIdx)]) {
+    categoryLinksDraft[Number(labelIdx)].label = event.target.value;
+  }
+  if (urlIdx !== undefined && categoryLinksDraft[Number(urlIdx)]) {
+    categoryLinksDraft[Number(urlIdx)].url = event.target.value;
+  }
+});
+
+document.getElementById("categoryLinksBuilder")?.addEventListener("click", (event) => {
+  const removeIdx = event.target.closest("[data-remove-link]")?.dataset.removeLink;
+  if (removeIdx !== undefined) {
+    categoryLinksDraft.splice(Number(removeIdx), 1);
+    renderCategoryLinksBuilder();
+  }
+});
+
+document.getElementById("cancelCategoryEditButton")?.addEventListener("click", cancelCategoryEdit);
 
 elements.announcementForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -3594,6 +3825,12 @@ document.body.addEventListener("click", async (event) => {
         .filter((item) => categoryIds.includes(item.categoryId))
         .forEach((item) => refs.push(doc(db, "grades", item.id)));
       await deleteDocumentsInChunks(refs);
+    }
+
+    const editCategoryId = event.target.closest("[data-edit-category]")?.dataset.editCategory;
+    if (editCategoryId) {
+      startEditCategory(editCategoryId);
+      return;
     }
 
     if (categoryId) {
