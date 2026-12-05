@@ -684,3 +684,189 @@ body.donut-shell-collapsed .donut-shell-collapse-button {
     animation: none;
   }
 }
+
+/* Teacher-only AI Helper */
+.teacher-ai-fab {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 950;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border: 1px solid rgba(255, 183, 77, 0.45);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffb74d, #ffa01c);
+  color: #261600;
+  font: 800 0.92rem/1 Inter, Arial, Helvetica, sans-serif;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.teacher-ai-fab:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.5);
+}
+.teacher-ai-drawer {
+  position: fixed;
+  right: 22px;
+  bottom: 78px;
+  z-index: 951;
+  width: min(420px, calc(100vw - 24px));
+  height: min(640px, calc(100vh - 96px));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 18px;
+  background: rgba(17, 24, 44, 0.98);
+  color: #ffffff;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(14px);
+  overflow: hidden;
+  font-family: Inter, Arial, Helvetica, sans-serif;
+}
+.teacher-ai-drawer.hidden,
+.teacher-ai-settings.hidden {
+  display: none !important;
+}
+.teacher-ai-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+}
+.teacher-ai-header strong {
+  font-size: 0.98rem;
+}
+.teacher-ai-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.teacher-ai-mini-btn {
+  padding: 5px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+  font: 700 0.78rem/1.2 Inter, Arial, Helvetica, sans-serif;
+  cursor: pointer;
+}
+.teacher-ai-mini-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.teacher-ai-settings {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 0.82rem;
+}
+.teacher-ai-settings input,
+.teacher-ai-settings select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font: inherit;
+}
+.teacher-ai-settings select option {
+  color: #111;
+}
+.teacher-ai-settings a {
+  color: #91aaff;
+}
+.teacher-ai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.teacher-ai-messages {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.teacher-ai-msg {
+  max-width: 90%;
+  padding: 10px 12px;
+  border-radius: 13px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  word-break: break-word;
+}
+.teacher-ai-msg.user {
+  align-self: flex-end;
+  background: rgba(255, 183, 77, 0.18);
+  border: 1px solid rgba(255, 183, 77, 0.35);
+  color: #fff6e5;
+}
+.teacher-ai-msg.assistant {
+  align-self: flex-start;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  color: #ffffff;
+}
+.teacher-ai-msg-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+.teacher-ai-form {
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.03);
+}
+.teacher-ai-form-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+.teacher-ai-form textarea {
+  flex: 1 1 auto;
+  min-height: 44px;
+  max-height: 110px;
+  resize: vertical;
+  padding: 9px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.88rem;
+}
+.teacher-ai-send-btn {
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #ffb74d;
+  color: #261600;
+  font: 800 0.86rem/1 Inter, Arial, Helvetica, sans-serif;
+  cursor: pointer;
+}
+.teacher-ai-send-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.teacher-ai-external-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.76rem;
+  color: #aeb9d2;
+}

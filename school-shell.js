@@ -763,6 +763,7 @@ function removeShell() {
   document.getElementById("donutShellOverlay")?.remove();
   document.body.classList.remove("donut-shell-active");
   document.body.classList.remove("donut-shell-collapsed");
+  removeTeacherAiWidget();
 }
 
 function updateShell(profile) {
@@ -770,6 +771,8 @@ function updateShell(profile) {
     removeShell();
     return;
   }
+
+  syncTeacherAiWidget(profile);
 
   if (document.querySelector(".app-shell .sidebar")) {
     removeShell();
@@ -1114,3 +1117,264 @@ window.addEventListener("donut-data-ready", () => {
 window.addEventListener("superstar-notifications-changed", (event) => {
   refreshNotificationBadge(event?.detail || {});
 });
+
+// --- Teacher-only AI Helper (strictly blocked for students) ---
+const TEACHER_AI_CONFIG_KEY = "superstar_teacher_ai_config";
+let teacherAiHistory = [];
+
+function removeTeacherAiWidget() {
+  document.getElementById("teacherAiFab")?.remove();
+  document.getElementById("teacherAiDrawer")?.remove();
+}
+
+function readTeacherAiConfig() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TEACHER_AI_CONFIG_KEY) || "{}");
+    return {
+      apiKey: String(raw.apiKey || "").trim(),
+      model: String(raw.model || "gemini-2.5-flash")
+    };
+  } catch {
+    return { apiKey: "", model: "gemini-2.5-flash" };
+  }
+}
+
+function saveTeacherAiConfig(cfg) {
+  try {
+    localStorage.setItem(TEACHER_AI_CONFIG_KEY, JSON.stringify({
+      apiKey: String(cfg.apiKey || "").trim(),
+      model: String(cfg.model || "gemini-2.5-flash")
+    }));
+  } catch {}
+}
+
+function escapeAiHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function renderTeacherAiMessages() {
+  const box = document.getElementById("teacherAiMessages");
+  if (!box) return;
+  if (!teacherAiHistory.length) {
+    box.innerHTML = `
+      <div class="teacher-ai-msg assistant">
+        Hi! I'm your <strong>Teacher AI Helper</strong> (teachers &amp; admins only — students cannot see or use this).<br><br>
+        Ask me to draft quiz questions, lesson plans, announcements, or grading feedback. Click <strong>⚙️ Key</strong> to add a free Gemini API key, or use <strong>Open Gemini / ChatGPT</strong> below.
+      </div>
+    `;
+    return;
+  }
+  box.innerHTML = teacherAiHistory.map((msg, idx) => `
+    <div class="teacher-ai-msg ${msg.role === "user" ? "user" : "assistant"}">
+      <div>${escapeAiHtml(msg.text).replaceAll("\n", "<br>")}</div>
+      ${msg.role === "assistant" ? `
+        <div class="teacher-ai-msg-actions">
+          <button class="teacher-ai-mini-btn" type="button" data-ai-copy="${idx}">Copy</button>
+        </div>
+      ` : ""}
+    </div>
+  `).join("");
+  box.scrollTop = box.scrollHeight;
+}
+
+function syncTeacherAiWidget(profile) {
+  if (!profile || !isStaffRole(profile.role) || isMaintenancePage) {
+    removeTeacherAiWidget();
+    return;
+  }
+  if (document.getElementById("teacherAiFab")) return;
+
+  const fab = document.createElement("button");
+  fab.id = "teacherAiFab";
+  fab.className = "teacher-ai-fab";
+  fab.type = "button";
+  fab.textContent = "✨ AI Helper";
+
+  const drawer = document.createElement("section");
+  drawer.id = "teacherAiDrawer";
+  drawer.className = "teacher-ai-drawer hidden";
+  drawer.setAttribute("aria-label", "Teacher AI Helper");
+
+  const cfg = readTeacherAiConfig();
+  drawer.innerHTML = `
+    <div class="teacher-ai-header">
+      <strong>✨ Teacher AI Helper</strong>
+      <div class="teacher-ai-header-actions">
+        <button class="teacher-ai-mini-btn" id="teacherAiKeyToggle" type="button">⚙️ Key</button>
+        <button class="teacher-ai-mini-btn" id="teacherAiClearBtn" type="button">Clear</button>
+        <button class="teacher-ai-mini-btn" id="teacherAiCloseBtn" type="button" aria-label="Close">×</button>
+      </div>
+    </div>
+    <div class="teacher-ai-settings hidden" id="teacherAiSettings">
+      <div>Gemini API Key (saved only in your browser · <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get free key</a>)</div>
+      <input id="teacherAiApiKeyInput" type="password" placeholder="AIza..." value="${escapeAiHtml(cfg.apiKey)}">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <select id="teacherAiModelSelect" style="flex:1;">
+          <option value="gemini-2.5-flash"${cfg.model === "gemini-2.5-flash" ? " selected" : ""}>gemini-2.5-flash (Fast)</option>
+          <option value="gemini-2.5-pro"${cfg.model === "gemini-2.5-pro" ? " selected" : ""}>gemini-2.5-pro (Smart)</option>
+        </select>
+        <button class="teacher-ai-mini-btn" id="teacherAiSaveKeyBtn" type="button">Save key</button>
+      </div>
+      <div id="teacherAiKeyStatus" style="color:#79e8ad;font-weight:700;"></div>
+    </div>
+    <div class="teacher-ai-chips">
+      <button class="teacher-ai-mini-btn" type="button" data-ai-chip="quiz">📝 Quiz questions</button>
+      <button class="teacher-ai-mini-btn" type="button" data-ai-chip="announcement">📢 Announcement</button>
+      <button class="teacher-ai-mini-btn" type="button" data-ai-chip="lesson">📚 Lesson plan</button>
+      <button class="teacher-ai-mini-btn" type="button" data-ai-chip="feedback">💬 Grading feedback</button>
+    </div>
+    <div class="teacher-ai-messages" id="teacherAiMessages"></div>
+    <form class="teacher-ai-form" id="teacherAiForm">
+      <div class="teacher-ai-form-row">
+        <textarea id="teacherAiInput" placeholder="Ask AI to write quiz questions, explanations, announcements..."></textarea>
+        <button class="teacher-ai-send-btn" id="teacherAiSendBtn" type="submit">Send</button>
+      </div>
+      <div class="teacher-ai-external-row">
+        <span>Or copy &amp; open in:</span>
+        <div style="display:flex;gap:6px;">
+          <button class="teacher-ai-mini-btn" id="teacherAiOpenGemini" type="button">Open Gemini ↗</button>
+          <button class="teacher-ai-mini-btn" id="teacherAiOpenChatGpt" type="button">Open ChatGPT ↗</button>
+        </div>
+      </div>
+    </form>
+  `;
+
+  document.body.appendChild(fab);
+  document.body.appendChild(drawer);
+  renderTeacherAiMessages();
+
+  fab.addEventListener("click", () => {
+    drawer.classList.toggle("hidden");
+    if (!drawer.classList.contains("hidden")) {
+      document.getElementById("teacherAiInput")?.focus();
+    }
+  });
+
+  document.getElementById("teacherAiCloseBtn")?.addEventListener("click", () => {
+    drawer.classList.add("hidden");
+  });
+
+  document.getElementById("teacherAiKeyToggle")?.addEventListener("click", () => {
+    document.getElementById("teacherAiSettings")?.classList.toggle("hidden");
+  });
+
+  document.getElementById("teacherAiSaveKeyBtn")?.addEventListener("click", () => {
+    const apiKey = document.getElementById("teacherAiApiKeyInput")?.value || "";
+    const model = document.getElementById("teacherAiModelSelect")?.value || "gemini-2.5-flash";
+    saveTeacherAiConfig({ apiKey, model });
+    const status = document.getElementById("teacherAiKeyStatus");
+    if (status) status.textContent = apiKey.trim() ? "Key saved in this browser." : "Key cleared.";
+  });
+
+  document.getElementById("teacherAiClearBtn")?.addEventListener("click", () => {
+    teacherAiHistory = [];
+    renderTeacherAiMessages();
+  });
+
+  document.getElementById("teacherAiMessages")?.addEventListener("click", (event) => {
+    const idx = event.target.dataset.aiCopy;
+    if (idx !== undefined && teacherAiHistory[Number(idx)]) {
+      navigator.clipboard?.writeText(teacherAiHistory[Number(idx)].text).catch(() => {});
+      event.target.textContent = "Copied!";
+      setTimeout(() => { event.target.textContent = "Copy"; }, 1200);
+    }
+  });
+
+  drawer.querySelectorAll("[data-ai-chip]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const input = document.getElementById("teacherAiInput");
+      if (!input) return;
+      const chip = btn.dataset.aiChip;
+      if (chip === "quiz") {
+        const grade = document.querySelector("#quizGrade option:checked")?.textContent?.trim();
+        const subject = document.querySelector("#quizSubject option:checked")?.textContent?.trim();
+        const topic = document.querySelector("#quizCategory option:checked")?.textContent?.trim();
+        const ctxParts = [grade, subject, topic].filter((v) => v && !v.startsWith("Select"));
+        input.value = `Create 5 quiz questions${ctxParts.length ? ` for ${ctxParts.join(" - ")}` : ""} (mix of multiple choice, true/false, and written) with an answer key.`;
+      } else if (chip === "announcement") {
+        input.value = "Write a clear, friendly school announcement for students and parents about: ";
+      } else if (chip === "lesson") {
+        input.value = "Create a 50-minute lesson plan with warm-up, main activity, and exit ticket for: ";
+      } else if (chip === "feedback") {
+        input.value = "Write encouraging, constructive grading feedback for a student who: ";
+      }
+      input.focus();
+    });
+  });
+
+  const openExternal = (url) => {
+    const text = document.getElementById("teacherAiInput")?.value.trim();
+    if (text) navigator.clipboard?.writeText(text).catch(() => {});
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+  document.getElementById("teacherAiOpenGemini")?.addEventListener("click", () => openExternal("https://gemini.google.com/app"));
+  document.getElementById("teacherAiOpenChatGpt")?.addEventListener("click", () => openExternal("https://chatgpt.com/"));
+
+  const inputEl = document.getElementById("teacherAiInput");
+  inputEl?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      document.getElementById("teacherAiForm")?.requestSubmit();
+    }
+  });
+
+  document.getElementById("teacherAiForm")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const prompt = inputEl?.value.trim() || "";
+    if (!prompt) return;
+
+    const currentCfg = readTeacherAiConfig();
+    if (!currentCfg.apiKey) {
+      teacherAiHistory.push({ role: "user", text: prompt });
+      teacherAiHistory.push({
+        role: "assistant",
+        text: "No Gemini API key is saved yet. Click ⚙️ Key above to paste a free Google AI Studio key, or click Open Gemini ↗ / Open ChatGPT ↗ below (your prompt will be copied)."
+      });
+      renderTeacherAiMessages();
+      document.getElementById("teacherAiSettings")?.classList.remove("hidden");
+      return;
+    }
+
+    const sendBtn = document.getElementById("teacherAiSendBtn");
+    if (sendBtn) sendBtn.disabled = true;
+    teacherAiHistory.push({ role: "user", text: prompt });
+    if (inputEl) inputEl.value = "";
+    renderTeacherAiMessages();
+
+    try {
+      const contents = teacherAiHistory.slice(-10).map((m) => ({
+        role: m.role === "user" ? "user" : "model",
+        parts: [{ text: m.text }]
+      }));
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(currentCfg.model)}:generateContent?key=${encodeURIComponent(currentCfg.apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: "You are a helpful AI teaching assistant for Superstar School teachers and administrators. Help draft quiz questions, answer keys, lesson plans, announcements, and grading feedback clearly and concisely." }]
+            },
+            contents
+          })
+        }
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json?.error?.message || `API error (${res.status})`);
+      }
+      const reply = json?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "No response returned.";
+      teacherAiHistory.push({ role: "assistant", text: reply.trim() });
+    } catch (err) {
+      teacherAiHistory.push({ role: "assistant", text: `Error: ${err?.message || "Could not reach Gemini API."}` });
+    } finally {
+      if (sendBtn) sendBtn.disabled = false;
+      renderTeacherAiMessages();
+    }
+  });
+}
