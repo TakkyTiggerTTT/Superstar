@@ -1129,7 +1129,7 @@ let teacherAiContext = { classes: [], students: [], subjects: [], categories: []
 
 async function getTeacherAiActionsMod() {
   if (!teacherAiActionsMod) {
-    teacherAiActionsMod = await import("./teacher-ai-actions.js?v=20261205c");
+    teacherAiActionsMod = await import("./teacher-ai-actions.js?v=20261205d");
   }
   return teacherAiActionsMod;
 }

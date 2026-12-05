@@ -1,4 +1,4 @@
-import { isAttendanceCategory, ictDateKey } from "./school-utils.js?v=20261130";
+import { isAttendanceCategory, ictToday } from "./school-utils.js?v=20261130";
 
 const QUIZ_KEY_PREFIX = "__quiz_answer_key__:";
 let cachedContext = null;
@@ -55,7 +55,7 @@ export function buildTeacherSystemPrompt(context, profile) {
 
   return [
     `You are the Superstar School Teacher AI Assistant helping ${profile?.name || profile?.username || "a teacher"} (role: ${profile?.role || "admin"}).`,
-    `Today's ICT date (Asia/Bangkok): ${ictDateKey()}.`,
+    `Today's ICT date (Asia/Bangkok): ${ictToday()}.`,
     `Live school data:`,
     `- Classes: ${classesText}`,
     `- Students: ${studentsText}`,
