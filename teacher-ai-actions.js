@@ -21,6 +21,50 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
+function sanitizeFormattingHtml(rawHtml) {
+  const template = document.createElement("template");
+  template.innerHTML = String(rawHtml || "");
+  const allowed = new Set(["B", "STRONG", "I", "EM", "U", "S", "H2", "H3", "P", "DIV", "BR", "UL", "OL", "LI", "BLOCKQUOTE", "CODE", "A"]);
+  const walk = (node) => {
+    [...node.childNodes].forEach((child) => {
+      if (child.nodeType === Node.TEXT_NODE) return;
+      if (child.nodeType !== Node.ELEMENT_NODE) {
+        child.remove();
+        return;
+      }
+      if (!allowed.has(child.tagName)) {
+        const frag = document.createDocumentFragment();
+        while (child.firstChild) frag.appendChild(child.firstChild);
+        child.replaceWith(frag);
+        return;
+      }
+      const href = child.tagName === "A" ? String(child.getAttribute("href") || "").trim() : "";
+      [...child.attributes].forEach((attr) => child.removeAttribute(attr.name));
+      if (child.tagName === "A") {
+        if (/^https?:\/\//i.test(href)) {
+          child.setAttribute("href", href);
+          child.setAttribute("target", "_blank");
+          child.setAttribute("rel", "noopener noreferrer");
+        } else {
+          const frag = document.createDocumentFragment();
+          while (child.firstChild) frag.appendChild(child.firstChild);
+          child.replaceWith(frag);
+          return;
+        }
+      }
+      walk(child);
+    });
+  };
+  walk(template.content);
+  return template.innerHTML.trim();
+}
+
+function plainTextFromHtml(html) {
+  const div = document.createElement("div");
+  div.innerHTML = String(html || "");
+  return (div.textContent || div.innerText || "").replace(/\s+/g, " ").trim();
+}
+
 export async function loadSchoolContext(db, firestoreApi, force = false) {
   if (!db || !firestoreApi) return { classes: [], students: [], subjects: [], categories: [] };
   if (!force && cachedContext && Date.now() - cachedAt < 30000) return cachedContext;
@@ -63,7 +107,7 @@ export function buildTeacherSystemPrompt(context, profile) {
     `- Grade subcategories: ${categoriesText}`,
     ``,
     `When the teacher asks you to perform a school action (send announcement, create quiz, set a student grade, create a grade subcategory, add a calendar item, create an event, create a class, or create a subject), explain briefly what you prepared AND include one or more fenced \`\`\`action JSON blocks using these exact schemas:`,
-    `1. send_announcement: {"type":"send_announcement","title":"...","message":"...","isEveryone":true,"classIds":[],"studentIds":[],"pinned":false}`,
+    `1. send_announcement: {"type":"send_announcement","title":"...","messageHtml":"<h2>Heading</h2><p>Rich formatted message with <b>bold</b>, <i>italic</i>, <u>underline</u>, <ul><li>lists</li></ul>, <a href=\\"https://...\\">links</a></p>","message":"plain text fallback","isEveryone":true,"classIds":[],"studentIds":[],"pinned":false}`,
     `2. create_quiz: {"type":"create_quiz","title":"...","curriculumClassId":"<classId>","subjectId":"<subjectId>","categoryId":"<categoryId>","instructions":"","isPrivate":true,"allowRetakes":true,"ttsEnabled":true,"timeLimitMinutes":0,"classIds":["<classId>"],"studentIds":[],"questions":[{"type":"choice|truefalse|text","text":"...","points":1,"options":["A","B"],"allowDraw":false,"answerNote":"optional hidden teacher note"}]}`,
     `3. create_grade_category: {"type":"create_grade_category","subjectId":"<subjectId>","name":"...","maxScore":100,"visibilityMode":"inherit","classIds":[],"studentIds":[],"links":[{"label":"Slides","url":"https://..."}]}`,
     `4. set_grade: {"type":"set_grade","studentId":"<studentId>","categoryId":"<categoryId>","status":"done|not_done","score":95}`,
@@ -71,6 +115,7 @@ export function buildTeacherSystemPrompt(context, profile) {
     `6. create_event: {"type":"create_event","title":"...","description":"...","startAt":"YYYY-MM-DDTHH:mm","endAt":"","location":"","classIds":[],"studentIds":[]}`,
     `7. create_class: {"type":"create_class","name":"Grade 10"}`,
     `8. create_subject: {"type":"create_subject","name":"Physics","visibilityMode":"all","classIds":[],"studentIds":[]}`,
+    `9. create_note: {"type":"create_note","title":"...","bodyHtml":"<p>Formatted note with <b>bold</b>, <i>italic</i>, <u>underline</u>, <ul><li>lists</li></ul></p>","noteColor":"default|gold|blue|mint|rose","pinned":false}`,
     ``,
     `Rules: Always use real IDs from the live school data above. Default create_quiz to isPrivate:true unless the teacher explicitly asks to publish immediately. Never pretend an action already ran — tell the teacher to click Approve on the action card.`
   ].join("\n");
@@ -105,7 +150,7 @@ export function describeAction(action, context) {
         title: `Send Announcement: ${p.title || "Untitled"}`,
         lines: [
           p.isEveryone ? "Audience: Everyone" : `Classes: ${(p.classIds || []).map(className).join(", ") || "None"}`,
-          String(p.message || "").slice(0, 140)
+          String(p.messageHtml ? p.messageHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : (p.message || "")).slice(0, 140)
         ]
       };
     case "create_quiz":
@@ -145,6 +190,12 @@ export function describeAction(action, context) {
       return { icon: "🏫", title: `Create Class: ${p.name || "Untitled"}`, lines: ["Adds a new class/grade"] };
     case "create_subject":
       return { icon: "📚", title: `Create Subject: ${p.name || "Untitled"}`, lines: ["Adds a new subject"] };
+    case "create_note":
+      return {
+        icon: "📓",
+        title: `Create Note: ${p.title || "Untitled"}`,
+        lines: [String(p.bodyHtml || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 140) || "Formatted note"]
+      };
     default:
       return { icon: "⚡", title: `Action: ${p.type || "Unknown"}`, lines: [] };
   }
@@ -172,7 +223,12 @@ export async function executeApprovedAction(action, { db, auth, profile, firesto
 
   if (p.type === "send_announcement") {
     const title = String(p.title || "").trim();
-    const message = String(p.message || "").trim();
+    const rawHtml = String(p.messageHtml || "").trim();
+    const fallbackText = String(p.message || "").trim();
+    const messageHtml = rawHtml
+      ? sanitizeFormattingHtml(rawHtml)
+      : (fallbackText ? `<p>${escapeHtml(fallbackText).replaceAll("\n", "<br>")}</p>` : "");
+    const message = plainTextFromHtml(messageHtml) || fallbackText;
     if (!title || !message) throw new Error("Announcement needs a title and message.");
     const classIds = Array.isArray(p.classIds) ? p.classIds : [];
     const studentIds = Array.isArray(p.studentIds) ? p.studentIds : [];
@@ -183,7 +239,7 @@ export async function executeApprovedAction(action, { db, auth, profile, firesto
     const ref = await addDoc(collection(db, "announcements"), {
       title,
       message,
-      messageHtml: `<p>${escapeHtml(message).replaceAll("\n", "<br>")}</p>`,
+      messageHtml,
       images: [],
       audience: isEveryone ? "everyone" : "targeted",
       isEveryone,
@@ -397,6 +453,29 @@ export async function executeApprovedAction(action, { db, auth, profile, firesto
     });
     cachedAt = 0;
     return `Subject "${name}" created.`;
+  }
+
+  if (p.type === "create_note") {
+    const title = String(p.title || "").trim() || "Untitled note";
+    const cleanHtml = sanitizeFormattingHtml(p.bodyHtml || "");
+    const metaTag = `<!--note-meta:${JSON.stringify({
+      color: p.noteColor || "default",
+      pinned: Boolean(p.pinned),
+      paper: "dark"
+    })}-->`;
+    await addDoc(collection(db, "savelists"), {
+      ownerId: auth.currentUser.uid,
+      ownerName: profile?.name || profile?.username || "Staff",
+      ownerRole: profile?.role || "admin",
+      ownerClassId: profile?.classId || "",
+      ownerClassName: profile?.className || "",
+      title,
+      bodyHtml: `${metaTag}${cleanHtml}`,
+      images: [],
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+    return `Note "${title}" created.`;
   }
 
   throw new Error(`Unsupported action type: ${p.type}`);

@@ -1129,7 +1129,7 @@ let teacherAiContext = { classes: [], students: [], subjects: [], categories: []
 
 async function getTeacherAiActionsMod() {
   if (!teacherAiActionsMod) {
-    teacherAiActionsMod = await import("./teacher-ai-actions.js?v=20261205d");
+    teacherAiActionsMod = await import("./teacher-ai-actions.js?v=20261205f");
   }
   return teacherAiActionsMod;
 }
@@ -1160,6 +1160,14 @@ function saveTeacherAiConfig(cfg) {
       model: String(cfg.model || "gemini-3.5-flash-lite")
     }));
   } catch {}
+}
+
+function formatAiChatText(value) {
+  return escapeAiHtml(value)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*(.+?)\*/g, "<em>$1</em>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replaceAll("\n", "<br>");
 }
 
 function escapeAiHtml(value) {
@@ -1194,13 +1202,21 @@ function renderTeacherAiMessages() {
                 <button class="teacher-ai-approve-btn" type="button" data-ai-approve="${idx}:${aIdx}">✅ Approve &amp; Run</button>
                 <button class="teacher-ai-reject-btn" type="button" data-ai-reject="${idx}:${aIdx}">✕ Reject</button>
               </div>`
-            : `<div class="teacher-ai-action-status ${escapeAiHtml(action.status)}">${
-                action.status === "approved"
-                  ? `✅ Approved: ${escapeAiHtml(action.statusNote || "Done")}`
-                  : action.status === "rejected"
-                    ? "✕ Rejected"
-                    : `⚠ Failed: ${escapeAiHtml(action.statusNote || "Error")}`
-              }</div>`;
+            : action.status === "rejecting"
+              ? `<div class="teacher-ai-reject-box">
+                  <input class="teacher-ai-reject-input" type="text" data-ai-reject-input="${idx}:${aIdx}" placeholder="What should I change? (optional)">
+                  <div class="teacher-ai-action-buttons">
+                    <button class="teacher-ai-approve-btn" type="button" data-ai-reject-send="${idx}:${aIdx}">Revise with AI</button>
+                    <button class="teacher-ai-reject-btn" type="button" data-ai-reject-only="${idx}:${aIdx}">Just reject</button>
+                  </div>
+                </div>`
+              : `<div class="teacher-ai-action-status ${escapeAiHtml(action.status)}">${
+                  action.status === "approved"
+                    ? `✅ Approved: ${escapeAiHtml(action.statusNote || "Done")}`
+                    : action.status === "rejected"
+                      ? `✕ Rejected${action.statusNote ? ` — "${escapeAiHtml(action.statusNote)}"` : ""}`
+                      : `⚠ Failed: ${escapeAiHtml(action.statusNote || "Error")}`
+                }</div>`;
           return `
             <div class="teacher-ai-action-card">
               <div class="teacher-ai-action-head">${desc.icon} ${escapeAiHtml(desc.title)}</div>
@@ -1212,7 +1228,7 @@ function renderTeacherAiMessages() {
       : "";
     return `
       <div class="teacher-ai-msg ${msg.role === "user" ? "user" : "assistant"}">
-        ${msg.text ? `<div>${escapeAiHtml(msg.text).replaceAll("\n", "<br>")}</div>` : ""}
+        ${msg.text ? `<div>${formatAiChatText(msg.text)}</div>` : ""}
         ${actionsHtml}
         ${msg.role === "assistant" && msg.text ? `
           <div class="teacher-ai-msg-actions">
@@ -1362,8 +1378,50 @@ function syncTeacherAiWidget(profile) {
       const [mIdx, aIdx] = rejectRef.split(":").map(Number);
       const action = teacherAiHistory[mIdx]?.actions?.[aIdx];
       if (!action || action.status !== "pending") return;
-      action.status = "rejected";
+      action.status = "rejecting";
       renderTeacherAiMessages();
+      document.querySelector(`[data-ai-reject-input="${mIdx}:${aIdx}"]`)?.focus();
+      return;
+    }
+
+    const rejectOnlyRef = event.target.dataset.aiRejectOnly;
+    if (rejectOnlyRef) {
+      const [mIdx, aIdx] = rejectOnlyRef.split(":").map(Number);
+      const action = teacherAiHistory[mIdx]?.actions?.[aIdx];
+      if (!action) return;
+      action.status = "rejected";
+      action.statusNote = "";
+      renderTeacherAiMessages();
+      return;
+    }
+
+    const rejectSendRef = event.target.dataset.aiRejectSend;
+    if (rejectSendRef) {
+      const [mIdx, aIdx] = rejectSendRef.split(":").map(Number);
+      const action = teacherAiHistory[mIdx]?.actions?.[aIdx];
+      if (!action) return;
+      const feedback = document.querySelector(`[data-ai-reject-input="${mIdx}:${aIdx}"]`)?.value.trim() || "";
+      const desc = teacherAiActionsMod
+        ? teacherAiActionsMod.describeAction(action, teacherAiContext)
+        : { title: action.payload?.type || "action" };
+      action.status = "rejected";
+      action.statusNote = feedback;
+      renderTeacherAiMessages();
+      if (feedback) {
+        const inputEl = document.getElementById("teacherAiInput");
+        if (inputEl) {
+          inputEl.value = `Please revise "${desc.title}": ${feedback}`;
+          document.getElementById("teacherAiForm")?.requestSubmit();
+        }
+      }
+    }
+  });
+
+  document.getElementById("teacherAiMessages")?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target.matches?.("[data-ai-reject-input]")) {
+      event.preventDefault();
+      const ref = event.target.dataset.aiRejectInput;
+      document.querySelector(`[data-ai-reject-send="${ref}"]`)?.click();
     }
   });
 

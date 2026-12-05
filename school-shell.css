@@ -921,3 +921,18 @@ body.donut-shell-collapsed .donut-shell-collapse-button {
 .teacher-ai-action-status.approved { color: #79e8ad; }
 .teacher-ai-action-status.rejected { color: #aeb9d2; }
 .teacher-ai-action-status.failed { color: #ff8e8e; }
+.teacher-ai-reject-box {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+.teacher-ai-reject-input {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.8rem;
+}
