@@ -1124,6 +1124,15 @@ window.addEventListener("superstar-notifications-changed", (event) => {
 });
 
 // --- Teacher-only AI Helper (strictly blocked for students) ---
+let teacherAiActionsMod = null;
+let teacherAiContext = { classes: [], students: [], subjects: [], categories: [] };
+
+async function getTeacherAiActionsMod() {
+  if (!teacherAiActionsMod) {
+    teacherAiActionsMod = await import("./teacher-ai-actions.js?v=20261205c");
+  }
+  return teacherAiActionsMod;
+}
 
 function removeTeacherAiWidget() {
   document.getElementById("teacherAiFab")?.remove();
@@ -1174,16 +1183,45 @@ function renderTeacherAiMessages() {
     `;
     return;
   }
-  box.innerHTML = teacherAiHistory.map((msg, idx) => `
-    <div class="teacher-ai-msg ${msg.role === "user" ? "user" : "assistant"}">
-      <div>${escapeAiHtml(msg.text).replaceAll("\n", "<br>")}</div>
-      ${msg.role === "assistant" ? `
-        <div class="teacher-ai-msg-actions">
-          <button class="teacher-ai-mini-btn" type="button" data-ai-copy="${idx}">Copy</button>
-        </div>
-      ` : ""}
-    </div>
-  `).join("");
+  box.innerHTML = teacherAiHistory.map((msg, idx) => {
+    const actionsHtml = msg.role === "assistant" && Array.isArray(msg.actions) && msg.actions.length
+      ? msg.actions.map((action, aIdx) => {
+          const desc = teacherAiActionsMod
+            ? teacherAiActionsMod.describeAction(action, teacherAiContext)
+            : { icon: "⚡", title: action.payload?.type || "Action", lines: [] };
+          const statusHtml = action.status === "pending"
+            ? `<div class="teacher-ai-action-buttons">
+                <button class="teacher-ai-approve-btn" type="button" data-ai-approve="${idx}:${aIdx}">✅ Approve &amp; Run</button>
+                <button class="teacher-ai-reject-btn" type="button" data-ai-reject="${idx}:${aIdx}">✕ Reject</button>
+              </div>`
+            : `<div class="teacher-ai-action-status ${escapeAiHtml(action.status)}">${
+                action.status === "approved"
+                  ? `✅ Approved: ${escapeAiHtml(action.statusNote || "Done")}`
+                  : action.status === "rejected"
+                    ? "✕ Rejected"
+                    : `⚠ Failed: ${escapeAiHtml(action.statusNote || "Error")}`
+              }</div>`;
+          return `
+            <div class="teacher-ai-action-card">
+              <div class="teacher-ai-action-head">${desc.icon} ${escapeAiHtml(desc.title)}</div>
+              ${desc.lines.length ? `<div class="teacher-ai-action-summary">${desc.lines.map((l) => escapeAiHtml(l)).join("<br>")}</div>` : ""}
+              ${statusHtml}
+            </div>
+          `;
+        }).join("")
+      : "";
+    return `
+      <div class="teacher-ai-msg ${msg.role === "user" ? "user" : "assistant"}">
+        ${msg.text ? `<div>${escapeAiHtml(msg.text).replaceAll("\n", "<br>")}</div>` : ""}
+        ${actionsHtml}
+        ${msg.role === "assistant" && msg.text ? `
+          <div class="teacher-ai-msg-actions">
+            <button class="teacher-ai-mini-btn" type="button" data-ai-copy="${idx}">Copy</button>
+          </div>
+        ` : ""}
+      </div>
+    `;
+  }).join("");
   box.scrollTop = box.scrollHeight;
 }
 
@@ -1229,10 +1267,10 @@ function syncTeacherAiWidget(profile) {
       <div id="teacherAiKeyStatus" style="color:#79e8ad;font-weight:700;"></div>
     </div>
     <div class="teacher-ai-chips">
-      <button class="teacher-ai-mini-btn" type="button" data-ai-chip="quiz">📝 Quiz questions</button>
-      <button class="teacher-ai-mini-btn" type="button" data-ai-chip="announcement">📢 Announcement</button>
-      <button class="teacher-ai-mini-btn" type="button" data-ai-chip="lesson">📚 Lesson plan</button>
-      <button class="teacher-ai-mini-btn" type="button" data-ai-chip="feedback">💬 Grading feedback</button>
+      <button class="teacher-ai-mini-btn" type="button" data-ai-chip="announcement">📢 Send announcement</button>
+      <button class="teacher-ai-mini-btn" type="button" data-ai-chip="quiz">📝 Create quiz</button>
+      <button class="teacher-ai-mini-btn" type="button" data-ai-chip="grade">📊 Add grade</button>
+      <button class="teacher-ai-mini-btn" type="button" data-ai-chip="calendar">🗓️ Add calendar</button>
     </div>
     <div class="teacher-ai-messages" id="teacherAiMessages"></div>
     <form class="teacher-ai-form" id="teacherAiForm">
@@ -1282,12 +1320,50 @@ function syncTeacherAiWidget(profile) {
     renderTeacherAiMessages();
   });
 
-  document.getElementById("teacherAiMessages")?.addEventListener("click", (event) => {
-    const idx = event.target.dataset.aiCopy;
-    if (idx !== undefined && teacherAiHistory[Number(idx)]) {
-      navigator.clipboard?.writeText(teacherAiHistory[Number(idx)].text).catch(() => {});
+  document.getElementById("teacherAiMessages")?.addEventListener("click", async (event) => {
+    const copyIdx = event.target.dataset.aiCopy;
+    if (copyIdx !== undefined && teacherAiHistory[Number(copyIdx)]) {
+      navigator.clipboard?.writeText(teacherAiHistory[Number(copyIdx)].text).catch(() => {});
       event.target.textContent = "Copied!";
       setTimeout(() => { event.target.textContent = "Copy"; }, 1200);
+      return;
+    }
+
+    const approveRef = event.target.dataset.aiApprove;
+    if (approveRef) {
+      const [mIdx, aIdx] = approveRef.split(":").map(Number);
+      const action = teacherAiHistory[mIdx]?.actions?.[aIdx];
+      if (!action || action.status !== "pending") return;
+      event.target.disabled = true;
+      event.target.textContent = "Running...";
+      try {
+        await bootFirebase();
+        const mod = await getTeacherAiActionsMod();
+        teacherAiContext = await mod.loadSchoolContext(db, firestoreApi);
+        const note = await mod.executeApprovedAction(action, {
+          db,
+          auth,
+          profile: currentProfile || profile,
+          firestoreApi,
+          context: teacherAiContext
+        });
+        action.status = "approved";
+        action.statusNote = note;
+      } catch (err) {
+        action.status = "failed";
+        action.statusNote = err?.message || "Action failed.";
+      }
+      renderTeacherAiMessages();
+      return;
+    }
+
+    const rejectRef = event.target.dataset.aiReject;
+    if (rejectRef) {
+      const [mIdx, aIdx] = rejectRef.split(":").map(Number);
+      const action = teacherAiHistory[mIdx]?.actions?.[aIdx];
+      if (!action || action.status !== "pending") return;
+      action.status = "rejected";
+      renderTeacherAiMessages();
     }
   });
 
@@ -1301,13 +1377,13 @@ function syncTeacherAiWidget(profile) {
         const subject = document.querySelector("#quizSubject option:checked")?.textContent?.trim();
         const topic = document.querySelector("#quizCategory option:checked")?.textContent?.trim();
         const ctxParts = [grade, subject, topic].filter((v) => v && !v.startsWith("Select"));
-        input.value = `Create 5 quiz questions${ctxParts.length ? ` for ${ctxParts.join(" - ")}` : ""} (mix of multiple choice, true/false, and written) with an answer key.`;
+        input.value = `Create a private 5-question quiz${ctxParts.length ? ` for ${ctxParts.join(" - ")}` : ""} (mix of multiple choice, true/false, and written) with hidden teacher answer notes.`;
       } else if (chip === "announcement") {
-        input.value = "Write a clear, friendly school announcement for students and parents about: ";
-      } else if (chip === "lesson") {
-        input.value = "Create a 50-minute lesson plan with warm-up, main activity, and exit ticket for: ";
-      } else if (chip === "feedback") {
-        input.value = "Write encouraging, constructive grading feedback for a student who: ";
+        input.value = "Send an announcement to everyone about: ";
+      } else if (chip === "grade") {
+        input.value = "Set a grade for [student name] in [subcategory] to [score].";
+      } else if (chip === "calendar") {
+        input.value = "Add a calendar event on [YYYY-MM-DD] titled: ";
       }
       input.focus();
     });
@@ -1353,9 +1429,14 @@ function syncTeacherAiWidget(profile) {
     renderTeacherAiMessages();
 
     try {
+      await bootFirebase();
+      const mod = await getTeacherAiActionsMod();
+      teacherAiContext = await mod.loadSchoolContext(db, firestoreApi);
+      const sysPrompt = mod.buildTeacherSystemPrompt(teacherAiContext, currentProfile || profile);
+
       const contents = teacherAiHistory.slice(-10).map((m) => ({
         role: m.role === "user" ? "user" : "model",
-        parts: [{ text: m.text }]
+        parts: [{ text: m.text || "(proposed action)" }]
       }));
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(currentCfg.model)}:generateContent?key=${encodeURIComponent(currentCfg.apiKey)}`,
@@ -1364,7 +1445,7 @@ function syncTeacherAiWidget(profile) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             systemInstruction: {
-              parts: [{ text: "You are a helpful AI teaching assistant for Superstar School teachers and administrators. Help draft quiz questions, answer keys, lesson plans, announcements, and grading feedback clearly and concisely." }]
+              parts: [{ text: sysPrompt }]
             },
             contents
           })
@@ -1375,7 +1456,8 @@ function syncTeacherAiWidget(profile) {
         throw new Error(json?.error?.message || `API error (${res.status})`);
       }
       const reply = json?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "No response returned.";
-      teacherAiHistory.push({ role: "assistant", text: reply.trim() });
+      const { cleanText, actions } = mod.parseAiActions(reply.trim());
+      teacherAiHistory.push({ role: "assistant", text: cleanText, actions });
     } catch (err) {
       teacherAiHistory.push({ role: "assistant", text: `Error: ${err?.message || "Could not reach Gemini API."}` });
     } finally {

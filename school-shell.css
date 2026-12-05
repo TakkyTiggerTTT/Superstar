@@ -870,3 +870,54 @@ body.donut-shell-collapsed .donut-shell-collapse-button {
   font-size: 0.76rem;
   color: #aeb9d2;
 }
+
+.teacher-ai-action-card {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(145, 170, 255, 0.35);
+  border-radius: 11px;
+  background: rgba(145, 170, 255, 0.1);
+  display: grid;
+  gap: 6px;
+}
+.teacher-ai-action-head {
+  font-weight: 800;
+  font-size: 0.86rem;
+  color: #ffffff;
+}
+.teacher-ai-action-summary {
+  font-size: 0.8rem;
+  color: #c6d1ff;
+  line-height: 1.4;
+}
+.teacher-ai-action-buttons {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+.teacher-ai-approve-btn {
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: #79e8ad;
+  color: #052315;
+  font: 800 0.78rem/1.2 Inter, Arial, Helvetica, sans-serif;
+  cursor: pointer;
+}
+.teacher-ai-reject-btn {
+  padding: 6px 11px;
+  border: 1px solid rgba(255, 142, 142, 0.4);
+  border-radius: 8px;
+  background: rgba(255, 142, 142, 0.12);
+  color: #ff8e8e;
+  font: 700 0.78rem/1.2 Inter, Arial, Helvetica, sans-serif;
+  cursor: pointer;
+}
+.teacher-ai-action-status {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.teacher-ai-action-status.approved { color: #79e8ad; }
+.teacher-ai-action-status.rejected { color: #aeb9d2; }
+.teacher-ai-action-status.failed { color: #ff8e8e; }
