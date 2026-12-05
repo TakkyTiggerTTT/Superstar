@@ -1133,12 +1133,14 @@ function removeTeacherAiWidget() {
 function readTeacherAiConfig() {
   try {
     const raw = JSON.parse(localStorage.getItem(TEACHER_AI_CONFIG_KEY) || "{}");
+    const savedModel = String(raw.model || "").trim();
+    const model = !savedModel || savedModel.startsWith("gemini-2.5") ? "gemini-3.5-flash-lite" : savedModel;
     return {
       apiKey: String(raw.apiKey || "").trim(),
-      model: String(raw.model || "gemini-2.5-flash")
+      model
     };
   } catch {
-    return { apiKey: "", model: "gemini-2.5-flash" };
+    return { apiKey: "", model: "gemini-3.5-flash-lite" };
   }
 }
 
@@ -1146,7 +1148,7 @@ function saveTeacherAiConfig(cfg) {
   try {
     localStorage.setItem(TEACHER_AI_CONFIG_KEY, JSON.stringify({
       apiKey: String(cfg.apiKey || "").trim(),
-      model: String(cfg.model || "gemini-2.5-flash")
+      model: String(cfg.model || "gemini-3.5-flash-lite")
     }));
   } catch {}
 }
@@ -1218,8 +1220,9 @@ function syncTeacherAiWidget(profile) {
       <input id="teacherAiApiKeyInput" type="password" placeholder="AIza..." value="${escapeAiHtml(cfg.apiKey)}">
       <div style="display:flex;gap:8px;align-items:center;">
         <select id="teacherAiModelSelect" style="flex:1;">
-          <option value="gemini-2.5-flash"${cfg.model === "gemini-2.5-flash" ? " selected" : ""}>gemini-2.5-flash (Fast)</option>
-          <option value="gemini-2.5-pro"${cfg.model === "gemini-2.5-pro" ? " selected" : ""}>gemini-2.5-pro (Smart)</option>
+          <option value="gemini-3.5-flash-lite"${cfg.model === "gemini-3.5-flash-lite" ? " selected" : ""}>gemini-3.5-flash-lite (Fast &amp; Free)</option>
+          <option value="gemini-3.5-flash"${cfg.model === "gemini-3.5-flash" ? " selected" : ""}>gemini-3.5-flash (Balanced)</option>
+          <option value="gemini-3.5-pro"${cfg.model === "gemini-3.5-pro" ? " selected" : ""}>gemini-3.5-pro (Smart)</option>
         </select>
         <button class="teacher-ai-mini-btn" id="teacherAiSaveKeyBtn" type="button">Save key</button>
       </div>
@@ -1268,7 +1271,7 @@ function syncTeacherAiWidget(profile) {
 
   document.getElementById("teacherAiSaveKeyBtn")?.addEventListener("click", () => {
     const apiKey = document.getElementById("teacherAiApiKeyInput")?.value || "";
-    const model = document.getElementById("teacherAiModelSelect")?.value || "gemini-2.5-flash";
+    const model = document.getElementById("teacherAiModelSelect")?.value || "gemini-3.5-flash-lite";
     saveTeacherAiConfig({ apiKey, model });
     const status = document.getElementById("teacherAiKeyStatus");
     if (status) status.textContent = apiKey.trim() ? "Key saved in this browser." : "Key cleared.";
