@@ -756,6 +756,9 @@ function enforceAccess() {
   // Owner page access is handled inside owner.html, not here.
 }
 
+const TEACHER_AI_CONFIG_KEY = "superstar_teacher_ai_config";
+let teacherAiHistory = [];
+
 function removeShell() {
   document.getElementById("donutShellMenuButton")?.remove();
   document.getElementById("donutShellCollapseButton")?.remove();
@@ -772,7 +775,11 @@ function updateShell(profile) {
     return;
   }
 
-  syncTeacherAiWidget(profile);
+  try {
+    syncTeacherAiWidget(profile);
+  } catch (error) {
+    console.warn("Teacher AI helper failed:", error);
+  }
 
   if (document.querySelector(".app-shell .sidebar")) {
     removeShell();
@@ -1119,8 +1126,6 @@ window.addEventListener("superstar-notifications-changed", (event) => {
 });
 
 // --- Teacher-only AI Helper (strictly blocked for students) ---
-const TEACHER_AI_CONFIG_KEY = "superstar_teacher_ai_config";
-let teacherAiHistory = [];
 
 function removeTeacherAiWidget() {
   document.getElementById("teacherAiFab")?.remove();
