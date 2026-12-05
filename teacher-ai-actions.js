@@ -117,7 +117,7 @@ export function buildTeacherSystemPrompt(context, profile) {
     `8. create_subject: {"type":"create_subject","name":"Physics","visibilityMode":"all","classIds":[],"studentIds":[]}`,
     `9. create_note: {"type":"create_note","title":"...","bodyHtml":"<p>Formatted note with <b>bold</b>, <i>italic</i>, <u>underline</u>, <ul><li>lists</li></ul></p>","noteColor":"default|gold|blue|mint|rose","pinned":false}`,
     ``,
-    `Rules: Always use real IDs from the live school data above. Default create_quiz to isPrivate:true unless the teacher explicitly asks to publish immediately. Never pretend an action already ran — tell the teacher to click Approve on the action card.`
+    `Rules: Always use real IDs from the live school data above. Default create_quiz to isPrivate:true unless the teacher explicitly asks to publish immediately. Never pretend an action already ran — tell the teacher to click Approve on the action card. For send_announcement and create_note, make great use of rich formatting: use <h2>/<h3> section headings, <b> for key dates/times/deadlines, <ul>/<ol> bullet/numbered lists for multiple items, <blockquote> for important callouts, and <a href="https://..."> for links.`
   ].join("\n");
 }
 
@@ -479,4 +479,81 @@ export async function executeApprovedAction(action, { db, auth, profile, firesto
   }
 
   throw new Error(`Unsupported action type: ${p.type}`);
+}
+
+export function renderActionPreviewHtml(action, context) {
+  const p = action?.payload || {};
+  const className = (id) => id === "__all__" ? "All students" : (context.classes.find((c) => c.id === id)?.name || id);
+  const subjectName = (id) => context.subjects.find((s) => s.id === id)?.name || id;
+  const catName = (id) => context.categories.find((c) => c.id === id)?.name || id;
+  const studentName = (id) => context.students.find((s) => s.id === id)?.name || id;
+
+  if (p.type === "send_announcement") {
+    const html = p.messageHtml
+      ? sanitizeFormattingHtml(p.messageHtml)
+      : `<p>${escapeHtml(p.message || "").replaceAll("\n", "<br>")}</p>`;
+    const audience = p.isEveryone
+      ? "Everyone"
+      : `${(p.classIds || []).map(className).join(", ") || "Selected students"}`;
+    return `
+      <div class="teacher-ai-preview-meta"><strong>Audience:</strong> ${escapeHtml(audience)}${p.pinned ? " · 📌 Pinned" : ""}</div>
+      <div class="teacher-ai-preview-title">${escapeHtml(p.title || "Untitled announcement")}</div>
+      <div class="teacher-ai-preview-content">${html || "<em>No message</em>"}</div>
+    `;
+  }
+
+  if (p.type === "create_quiz") {
+    const qs = Array.isArray(p.questions) ? p.questions : [];
+    const qsHtml = qs.map((q, i) => `
+      <div class="teacher-ai-preview-q">
+        <div><strong>Q${i + 1}</strong> (${escapeHtml(q.type || "text")} · ${Number(q.points || 1)} pt${Number(q.points || 1) === 1 ? "" : "s"}${q.allowDraw ? " · 🎨 Allow Draw" : ""})</div>
+        <div>${escapeHtml(q.text || "")}</div>
+        ${Array.isArray(q.options) && q.options.length ? `<div class="teacher-ai-preview-meta">Choices: ${q.options.map(escapeHtml).join(" · ")}</div>` : ""}
+        ${q.answerNote ? `<div class="teacher-ai-preview-note">🔑 Teacher note: ${escapeHtml(q.answerNote)}</div>` : ""}
+      </div>
+    `).join("");
+    return `
+      <div class="teacher-ai-preview-meta">${escapeHtml(subjectName(p.subjectId))} → ${escapeHtml(catName(p.categoryId))} · ${p.isPrivate === false ? "Live" : "🔒 Private"}${p.timeLimitMinutes ? ` · ⏱ ${p.timeLimitMinutes}m` : ""}</div>
+      <div class="teacher-ai-preview-title">${escapeHtml(p.title || "Untitled quiz")}</div>
+      ${p.instructions ? `<div class="teacher-ai-preview-meta">${escapeHtml(p.instructions)}</div>` : ""}
+      ${qsHtml || "<em>No questions</em>"}
+    `;
+  }
+
+  if (p.type === "create_note") {
+    const html = sanitizeFormattingHtml(p.bodyHtml || "");
+    return `
+      <div class="teacher-ai-preview-meta">Color: ${escapeHtml(p.noteColor || "default")}${p.pinned ? " · 📌 Pinned" : ""}</div>
+      <div class="teacher-ai-preview-title">${escapeHtml(p.title || "Untitled note")}</div>
+      <div class="teacher-ai-preview-content">${html || "<em>Empty note</em>"}</div>
+    `;
+  }
+
+  if (p.type === "create_grade_category") {
+    const linksHtml = Array.isArray(p.links) && p.links.length
+      ? `<div class="teacher-ai-preview-meta">Links: ${p.links.map((l) => `<a href="${escapeHtml(l.url || "#")}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.label || l.url)}</a>`).join(", ")}</div>`
+      : "";
+    return `
+      <div class="teacher-ai-preview-title">${escapeHtml(p.name || "Untitled subcategory")}</div>
+      <div class="teacher-ai-preview-meta">Subject: ${escapeHtml(subjectName(p.subjectId))} · Max score: ${escapeHtml(p.maxScore || 100)}</div>
+      ${linksHtml}
+    `;
+  }
+
+  if (p.type === "set_grade") {
+    return `
+      <div class="teacher-ai-preview-title">${escapeHtml(studentName(p.studentId))}</div>
+      <div class="teacher-ai-preview-meta">${escapeHtml(catName(p.categoryId))} · ${p.status === "done" ? `Score: ${escapeHtml(p.score)}` : "Not done"}</div>
+    `;
+  }
+
+  if (p.type === "create_calendar_entry") {
+    return `
+      <div class="teacher-ai-preview-title">${escapeHtml(p.title || "Untitled")}</div>
+      <div class="teacher-ai-preview-meta">ICT Date: ${escapeHtml(p.date || "")} · ${escapeHtml(p.label || "Class")} · ${escapeHtml(className(p.classId || "__all__"))}</div>
+      ${p.note ? `<div class="teacher-ai-preview-content"><p>${escapeHtml(p.note)}</p></div>` : ""}
+    `;
+  }
+
+  return `<pre style="white-space:pre-wrap;font-size:.76rem;color:#c6d1ff;">${escapeHtml(JSON.stringify(p, null, 2))}</pre>`;
 }

@@ -936,3 +936,71 @@ body.donut-shell-collapsed .donut-shell-collapse-button {
   font: inherit;
   font-size: 0.8rem;
 }
+.teacher-ai-preview-btn {
+  padding: 6px 10px;
+  border: 1px solid rgba(145, 170, 255, 0.4);
+  border-radius: 8px;
+  background: rgba(145, 170, 255, 0.14);
+  color: #cbd6ff;
+  font: 700 0.78rem/1.2 Inter, Arial, Helvetica, sans-serif;
+  cursor: pointer;
+}
+.teacher-ai-preview-btn:hover {
+  background: rgba(145, 170, 255, 0.24);
+}
+.teacher-ai-preview-box {
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(7, 10, 20, 0.65);
+  display: grid;
+  gap: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+  font-size: 0.82rem;
+}
+.teacher-ai-preview-title {
+  font-weight: 800;
+  font-size: 0.92rem;
+  color: #ffffff;
+}
+.teacher-ai-preview-meta {
+  font-size: 0.76rem;
+  color: #aeb9d2;
+}
+.teacher-ai-preview-content h2,
+.teacher-ai-preview-content h3 {
+  margin: 6px 0 4px;
+  font-size: 0.9rem;
+  color: #ffb74d;
+}
+.teacher-ai-preview-content p { margin: 4px 0; }
+.teacher-ai-preview-content ul,
+.teacher-ai-preview-content ol {
+  padding-left: 18px;
+  margin: 4px 0;
+}
+.teacher-ai-preview-content blockquote {
+  margin: 6px 0;
+  padding: 6px 10px;
+  border-left: 3px solid #ffb74d;
+  background: rgba(255, 183, 77, 0.08);
+}
+.teacher-ai-preview-content a,
+.teacher-ai-msg a {
+  color: #91aaff;
+  text-decoration: underline;
+}
+.teacher-ai-preview-q {
+  padding: 7px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  display: grid;
+  gap: 3px;
+}
+.teacher-ai-preview-note {
+  color: #ffb74d;
+  font-size: 0.76rem;
+}

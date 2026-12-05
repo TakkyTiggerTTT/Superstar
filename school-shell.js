@@ -1129,7 +1129,7 @@ let teacherAiContext = { classes: [], students: [], subjects: [], categories: []
 
 async function getTeacherAiActionsMod() {
   if (!teacherAiActionsMod) {
-    teacherAiActionsMod = await import("./teacher-ai-actions.js?v=20261205f");
+    teacherAiActionsMod = await import("./teacher-ai-actions.js?v=20261205g");
   }
   return teacherAiActionsMod;
 }
@@ -1164,9 +1164,13 @@ function saveTeacherAiConfig(cfg) {
 
 function formatAiChatText(value) {
   return escapeAiHtml(value)
+    .replace(/^### (.+)$/gm, "<strong style=\"display:block;color:#ffb74d;margin:4px 0 2px;\">$1</strong>")
+    .replace(/^## (.+)$/gm, "<strong style=\"display:block;color:#ffb74d;font-size:.95rem;margin:6px 0 2px;\">$1</strong>")
+    .replace(/^[-*] (.+)$/gm, "• $1")
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/\*(.+?)\*/g, "<em>$1</em>")
     .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>')
     .replaceAll("\n", "<br>");
 }
 
@@ -1197,8 +1201,13 @@ function renderTeacherAiMessages() {
           const desc = teacherAiActionsMod
             ? teacherAiActionsMod.describeAction(action, teacherAiContext)
             : { icon: "⚡", title: action.payload?.type || "Action", lines: [] };
+          const previewBtnHtml = `<button class="teacher-ai-preview-btn" type="button" data-ai-preview="${idx}:${aIdx}">${action.showPreview ? "Hide preview" : "👁 Preview"}</button>`;
+          const previewBoxHtml = action.showPreview && teacherAiActionsMod?.renderActionPreviewHtml
+            ? `<div class="teacher-ai-preview-box">${teacherAiActionsMod.renderActionPreviewHtml(action, teacherAiContext)}</div>`
+            : "";
           const statusHtml = action.status === "pending"
             ? `<div class="teacher-ai-action-buttons">
+                ${previewBtnHtml}
                 <button class="teacher-ai-approve-btn" type="button" data-ai-approve="${idx}:${aIdx}">✅ Approve &amp; Run</button>
                 <button class="teacher-ai-reject-btn" type="button" data-ai-reject="${idx}:${aIdx}">✕ Reject</button>
               </div>`
@@ -1206,21 +1215,26 @@ function renderTeacherAiMessages() {
               ? `<div class="teacher-ai-reject-box">
                   <input class="teacher-ai-reject-input" type="text" data-ai-reject-input="${idx}:${aIdx}" placeholder="What should I change? (optional)">
                   <div class="teacher-ai-action-buttons">
+                    ${previewBtnHtml}
                     <button class="teacher-ai-approve-btn" type="button" data-ai-reject-send="${idx}:${aIdx}">Revise with AI</button>
                     <button class="teacher-ai-reject-btn" type="button" data-ai-reject-only="${idx}:${aIdx}">Just reject</button>
                   </div>
                 </div>`
-              : `<div class="teacher-ai-action-status ${escapeAiHtml(action.status)}">${
-                  action.status === "approved"
-                    ? `✅ Approved: ${escapeAiHtml(action.statusNote || "Done")}`
-                    : action.status === "rejected"
-                      ? `✕ Rejected${action.statusNote ? ` — "${escapeAiHtml(action.statusNote)}"` : ""}`
-                      : `⚠ Failed: ${escapeAiHtml(action.statusNote || "Error")}`
-                }</div>`;
+              : `<div class="teacher-ai-action-buttons" style="align-items:center;">
+                  ${previewBtnHtml}
+                  <span class="teacher-ai-action-status ${escapeAiHtml(action.status)}">${
+                    action.status === "approved"
+                      ? `✅ Approved: ${escapeAiHtml(action.statusNote || "Done")}`
+                      : action.status === "rejected"
+                        ? `✕ Rejected${action.statusNote ? ` — "${escapeAiHtml(action.statusNote)}"` : ""}`
+                        : `⚠ Failed: ${escapeAiHtml(action.statusNote || "Error")}`
+                  }</span>
+                </div>`;
           return `
             <div class="teacher-ai-action-card">
               <div class="teacher-ai-action-head">${desc.icon} ${escapeAiHtml(desc.title)}</div>
               ${desc.lines.length ? `<div class="teacher-ai-action-summary">${desc.lines.map((l) => escapeAiHtml(l)).join("<br>")}</div>` : ""}
+              ${previewBoxHtml}
               ${statusHtml}
             </div>
           `;
@@ -1342,6 +1356,16 @@ function syncTeacherAiWidget(profile) {
       navigator.clipboard?.writeText(teacherAiHistory[Number(copyIdx)].text).catch(() => {});
       event.target.textContent = "Copied!";
       setTimeout(() => { event.target.textContent = "Copy"; }, 1200);
+      return;
+    }
+
+    const previewRef = event.target.dataset.aiPreview;
+    if (previewRef) {
+      const [mIdx, aIdx] = previewRef.split(":").map(Number);
+      const action = teacherAiHistory[mIdx]?.actions?.[aIdx];
+      if (!action) return;
+      action.showPreview = !action.showPreview;
+      renderTeacherAiMessages();
       return;
     }
 
