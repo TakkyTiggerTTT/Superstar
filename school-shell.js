@@ -766,24 +766,19 @@ function removeShell() {
   document.getElementById("donutShellOverlay")?.remove();
   document.body.classList.remove("donut-shell-active");
   document.body.classList.remove("donut-shell-collapsed");
-  removeTeacherAiWidget();
 }
 
 function updateShell(profile) {
   if (!profile || isMaintenancePage) {
     removeShell();
+    removeTeacherAiWidget();
     return;
-  }
-
-  try {
-    syncTeacherAiWidget(profile);
-  } catch (error) {
-    console.warn("Teacher AI helper failed:", error);
   }
 
   if (document.querySelector(".app-shell .sidebar")) {
     removeShell();
     enhanceDashboardSidebar();
+    try { syncTeacherAiWidget(profile); } catch (error) { console.warn("Teacher AI helper failed:", error); }
     return;
   }
 
@@ -791,6 +786,7 @@ function updateShell(profile) {
 
   if (!sidebar) {
     injectShell(profile);
+    try { syncTeacherAiWidget(profile); } catch (error) { console.warn("Teacher AI helper failed:", error); }
     return;
   }
 
@@ -834,6 +830,7 @@ function updateShell(profile) {
 
   document.body.classList.add("donut-shell-active");
   applySidebarCollapsed();
+  try { syncTeacherAiWidget(profile); } catch (error) { console.warn("Teacher AI helper failed:", error); }
 }
 
 function openShell() {
@@ -935,6 +932,7 @@ async function logoutEverywhere() {
   lastNotificationFetchAt = 0;
   notificationUnreadCount = 0;
   removeShell();
+  removeTeacherAiWidget();
   dispatchProfile();
 
   // When logout happens from any subpage, return to login page.

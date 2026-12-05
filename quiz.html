@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Superstar School quiz portal">
   <title>Superstar Quizzes</title>
-  <link rel="stylesheet" href="./school-shell.css">
+  <link rel="stylesheet" href="./school-shell.css?v=20261205">
   <style>
     :root {
       --bg: #070a14;
@@ -636,7 +636,7 @@
     </section>
   </main>
 
-  <script type="module" src="./school-shell.js"></script>
+  <script type="module" src="./school-shell.js?v=20261205"></script>
   <script type="module">
     import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
     import {
@@ -1577,7 +1577,8 @@
           return `
             <div class="answer-box">
               <strong>Q${index + 1}:</strong> ${escapeHtml(answer.questionText || "Question")}<br>
-              <span class="meta">Your answer:</span> ${escapeHtml(answer.answer || "No answer")}
+              <span class="meta">Your answer:</span> ${escapeHtml(answer.answer || (answer.drawingData ? "(Drawing)" : "No answer"))}
+              ${answer.drawingData ? `<br><img class="question-image" src="${escapeHtml(answer.drawingData)}" alt="Your drawing" style="background:#0b1020;margin-top:6px;">` : ""}
               ${attempt.status === "graded" && graded ? `<br><span class="${graded.markedCorrect ? "correct" : "wrong"}">${graded.markedCorrect ? "Marked correct" : "Marked wrong"}</span><br><span class="meta">Points:</span> ${Number(graded.awardedPoints || 0).toFixed(1)} / ${Number(answer.points || 0).toFixed(1)}${graded.feedback ? `<br><span class="meta">Admin feedback:</span> ${escapeHtml(graded.feedback)}` : ""}` : ""}
             </div>
           `;

@@ -830,8 +830,8 @@
 }
 
   </style>
-  <link rel="stylesheet" href="./school-shell.css">
-  <script type="module" src="./school-shell.js"></script>
+  <link rel="stylesheet" href="./school-shell.css?v=20261205">
+  <script type="module" src="./school-shell.js?v=20261205"></script>
 </head>
 
 <body>
@@ -1458,7 +1458,6 @@
 
     function renderAdminDashboard() {
       const students = dashboardData.users.filter((item) => item.role === "student");
-      const bannedStudents = students.filter((item) => item.savelistBanned === true);
       const doneGrades = dashboardData.grades.filter((item) => item.status === "done");
       const notDoneGrades = dashboardData.grades.filter((item) => item.status !== "done");
 

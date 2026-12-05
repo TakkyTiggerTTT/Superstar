@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Superstar School · Profile</title>
-  <link rel="stylesheet" href="./school-shell.css" />
+  <link rel="stylesheet" href="./school-shell.css?v=20261205" />
   <style>
     /* PROFILE NO EMAIL V4 - email hidden from profile page */
     :root{
@@ -130,7 +130,7 @@
     </section>
   </main>
 
-  <script type="module" src="./school-shell.js"></script>
+  <script type="module" src="./school-shell.js?v=20261205"></script>
   <script type="module">
     import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
     import { collection, doc, getDoc, getDocs, updateDoc, addDoc, serverTimestamp, query, where, limit } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
@@ -356,14 +356,14 @@
           attempts = await safeLoad("quiz attempts", async()=>docs(await getDocs(collection(db,"quizAttempts"))));
           announcements = await safeLoad("announcements", async()=>docs(await getDocs(collection(db,"announcements"))));
           events = await safeLoad("events", async()=>docs(await getDocs(collection(db,"events"))));
-          saves = await safeLoad("Notes", async()=>docs(await getDocs(collection(db,"savelists"))));
+          saves = await safeLoad("Notes", async()=>docs(await getDocs(collection(db,"savelists"))).filter((s)=>!String(s.title||"").startsWith("__quiz_answer_key__:")));
         } else {
           users = [me];
           classes = await safeLoad("class", async()=> me.classId ? docs(await getDocs(query(collection(db,"classes"), limit(100)))) : []);
           attempts = await safeLoad("your quiz attempts", async()=>docs(await getDocs(query(collection(db,"quizAttempts"), where("studentId","==",me.id)))));
           announcements = await safeLoad("your announcements", async()=>docs(await getDocs(query(collection(db,"announcements"), where("recipientIds","array-contains",me.id)))));
           events = await safeLoad("your events", async()=>docs(await getDocs(query(collection(db,"events"), where("recipientIds","array-contains",me.id)))));
-          saves = await safeLoad("your Notes", async()=>docs(await getDocs(query(collection(db,"savelists"), where("ownerId","==",me.id)))));
+          saves = await safeLoad("your Notes", async()=>docs(await getDocs(query(collection(db,"savelists"), where("ownerId","==",me.id)))).filter((s)=>!String(s.title||"").startsWith("__quiz_answer_key__:")));
         }
 
         if(!users.find((u)=>u.id === me.id)) users.push(me);
